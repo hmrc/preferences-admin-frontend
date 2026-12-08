@@ -17,13 +17,13 @@
 package uk.gov.hmrc.preferencesadminfrontend.views.bulkEmailRemoval
 
 import org.jsoup.Jsoup
-import org.jsoup.nodes.{Document, Element}
+import org.jsoup.nodes.{ Document, Element }
 import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
-import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{bulk_email_removal_confirmation, bulk_email_removal_home}
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 
-class BulkEmailRemovalConfirmationSpec extends ViewSpecBase {
+class BulkEmailRemovalConfirmationViewSpec extends ViewSpecBase {
 
   "view" should {
     "display correct contents" in new TestCase {
@@ -45,16 +45,16 @@ class BulkEmailRemovalConfirmationSpec extends ViewSpecBase {
   private def shouldContainCorrectParagraphText(implicit view: Document) =
     view.getElementsByTag("p").text() shouldBe "Successfully opted out 1 records"
 
-  private def shouldContainCorrectStartAgainLink(implicit view: Document) =
-    {
-      val link: Element = view.getElementById("start-again")
-      link.text() shouldBe "Start again"
-      link.attribute("href").getValue shouldBe "/bulk-email-removal"
-    }
+  private def shouldContainCorrectStartAgainLink(implicit view: Document) = {
+    val link: Element = view.getElementById("start-again")
+    link.text() shouldBe "Start again"
+    link.attribute("href").getValue shouldBe "/bulk-email-removal"
+  }
 
   trait TestCase {
     val bulkRemovedEmailList: List[String] = List("test@test.com")
     implicit val request: FakeRequest[AnyContentAsEmpty.type] = FakeRequest()
-    val bulkEmailRemovalConfirmationView: bulk_email_removal_confirmation = app.injector.instanceOf[bulk_email_removal_confirmation]
+    val bulkEmailRemovalConfirmationView: bulk_email_removal_confirmation =
+      app.injector.instanceOf[bulk_email_removal_confirmation]
   }
 }

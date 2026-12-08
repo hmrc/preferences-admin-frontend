@@ -23,7 +23,7 @@ import play.api.test.FakeRequest
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_email_removal_home
 
-class BulkEmailRemovalHomeSpec extends ViewSpecBase {
+class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
 
   "view" should {
     "display correct contents" in new TestCase {
