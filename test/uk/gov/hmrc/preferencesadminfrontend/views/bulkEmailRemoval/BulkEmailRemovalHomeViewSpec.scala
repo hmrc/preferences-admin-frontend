@@ -18,6 +18,7 @@ package uk.gov.hmrc.preferencesadminfrontend.views.bulkEmailRemoval
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{ Document, Element }
+import org.jsoup.select.Elements
 import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
@@ -26,14 +27,29 @@ import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_ema
 class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
 
   "view" should {
-    "display correct contents" in new TestCase {
-      implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply("test_user").body)
+    "display correct contents" when {
 
-      shouldContainCorrectTitle()
-      shouldContainCorrectHeading()
-      shouldContainCorrectCsvLabel()
-      shouldContainCorrectActionButton()
-      shouldContainInputFileButtonWithFileTypeCsv()
+      "uploaded file has entries" in new TestCase {
+        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply(uploadedFileHadNoEntries = false).body)
+
+        shouldContainCorrectTitle()
+        shouldContainCorrectHeading()
+        shouldContainCorrectCsvLabel()
+        shouldContainCorrectActionButton()
+        shouldContainInputFileButtonWithFileTypeCsv()
+        shouldNotDisplayTheErrorMessageForNoEntries()
+      }
+
+      "uploaded file has no entries" in new TestCase {
+        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply(uploadedFileHadNoEntries = true).body)
+
+        shouldContainCorrectTitle()
+        shouldContainCorrectHeading()
+        shouldContainCorrectCsvLabel()
+        shouldContainCorrectActionButton()
+        shouldContainInputFileButtonWithFileTypeCsv()
+        shouldDisplayTheErrorMessageForNoEntries()
+      }
     }
   }
 
@@ -54,6 +70,16 @@ class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
 
     val allowedFileType: String = inputFileComponent.attr("accept")
     allowedFileType shouldBe ".csv"
+  }
+
+  private def shouldDisplayTheErrorMessageForNoEntries(implicit view: Document) = {
+    val warningText: Elements = view.getElementsByClass("govuk-warning-text")
+    warningText.size() shouldBe 1
+  }
+
+  private def shouldNotDisplayTheErrorMessageForNoEntries(implicit view: Document) = {
+    val elements = view.getElementsByClass("govuk-warning-text")
+    elements.size() shouldBe 0
   }
 
   trait TestCase {

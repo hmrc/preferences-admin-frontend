@@ -18,20 +18,29 @@
 @import uk.gov.hmrc.preferencesadminfrontend.views.html.Layout
 @import scala.concurrent.ExecutionContext.Implicits.global
 @import uk.gov.hmrc.preferencesadminfrontend.controllers.routes
+@import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
 
-@this(layout: Layout, form: FormWithCSRF)
+@this(layout: Layout, form: FormWithCSRF, govukWarningText : GovukWarningText)
 
-@(user: String)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
+@(uploadedFileHadNoEntries:Boolean)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
 
 @layout(pageTitle = "Bulk Email Removal Home") {
     <h1 class="govuk-heading-l">Fraud Email Bulk Opt Out</h1>
 
     <div class="govuk-button-group">
-        @form(action = routes.CsvUploadController.upload(), Symbol("enctype")-> "multipart/form-data") {
+        @form(action = routes.BulkEmailRemovalController.uploadBulkEmailsAndProcess(), Symbol("enctype")-> "multipart/form-data") {
             <div class="govuk-form-group">
                 <label class="govuk-heading-m" for="csv-upload">
                     Upload a CSV file for Bulk Fraud Email Opt Outs
                 </label>
+
+                @if(uploadedFileHadNoEntries){
+                    @govukWarningText(WarningText(
+                        iconFallbackText = Some("Warning"),
+                        content = Text(BulkUploadErrorMessages.noEntryFound)
+                    ))
+                }
+
                 <input class="govuk-file-upload" id="csv-upload" name="csvFile" type="file" accept=".csv">
             </div>
 

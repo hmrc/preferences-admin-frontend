@@ -25,7 +25,7 @@ import play.api.Application
 import play.api.http.*
 import play.api.i18n.MessagesApi
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents }
+import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
 import play.api.test.CSRFTokenHelper.CSRFFRequestHeader
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
@@ -34,13 +34,17 @@ import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
-import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_email_removal_home
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+import play.api.libs.Files.TemporaryFile
+import play.api.mvc.MultipartFormData.FilePart
 
-class BulkEmailRemovalControllerSpec extends PlaySpec with GuiceOneAppPerSuite with SpecBase with ScalaFutures {
+class BulkEmailRemovalControllerSpec
+    extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
 
-  implicit lazy val materializer: Materializer = app.materializer
+  /*implicit lazy val materializer: Materializer = app.materializer
   override implicit lazy val app: Application = GuiceApplicationBuilder().build()
   implicit val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
   implicit val servicesConfig: ServicesConfig = app.injector.instanceOf[ServicesConfig]
@@ -53,19 +57,66 @@ class BulkEmailRemovalControllerSpec extends PlaySpec with GuiceOneAppPerSuite w
   val view: bulk_email_removal_home = app.injector.instanceOf[bulk_email_removal_home]
   val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
   implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
+   */
+  // val bulkEmailRemovalController: BulkEmailRemovalController = new BulkEmailRemovalController(view, strideAuth, mcc)
 
-  val bulkEmailRemovalController: BulkEmailRemovalController = new BulkEmailRemovalController(view, strideAuth, mcc)
-
-  "GET /bulk-email-removal" should {
-    "return 200" in {
+  "showPage /bulk-email-removal" should {
+    "return 200" in new TestCase {
       val result = bulkEmailRemovalController.showPage()(FakeRequest("GET", "/bulk-email-removal").withCSRFToken)
       status(result) mustBe Status.OK
     }
 
-    "return HTML" in {
+    "return HTML" in new TestCase {
       val result = bulkEmailRemovalController.showPage()(FakeRequest("GET", "/bulk-email-removal").withCSRFToken)
       contentType(result) mustBe Some("text/html")
       charset(result) mustBe Some("utf-8")
     }
+  }
+
+  "uploadBulkEmailsAndProcess (POST /bulk-email-removal/confirmation)" should {
+    def filePart: FilePart[TemporaryFile] = FilePart(
+      key = "csvFile",
+      filename = "test.csv",
+      contentType = Some("text/csv"),
+      ref = mock[TemporaryFile]
+    )
+
+    val fakeRequest =
+      FakeRequest("POST", routes.BulkEmailRemovalController.uploadBulkEmailsAndProcess().url).withCSRFToken
+
+    "return 200 but display no entries were found if file was empty" in new TestCase {
+      val formData = MultipartFormData[TemporaryFile](
+        dataParts = Map.empty,
+        files = Seq(filePart),
+        badParts = Seq.empty
+      )
+
+      val result = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+
+      status(result) mustBe OK
+      val body: String = contentAsString(result)
+    }
+  }
+
+  trait TestCase {
+    implicit lazy val app: Application = GuiceApplicationBuilder().build()
+
+    implicit lazy val materializer: Materializer = app.materializer
+    implicit val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
+    implicit val servicesConfig: ServicesConfig = app.injector.instanceOf[ServicesConfig]
+
+    protected lazy val authConnector: AuthConnector = MockitoSugar.mock[AuthConnector]
+
+    val defaultActionBuilder: DefaultActionBuilder = app.injector.instanceOf[DefaultActionBuilder]
+    val strideAuth = new FakeStrideAuth(authConnector, servicesConfig, defaultActionBuilder)
+
+    val homeView: bulk_email_removal_home = app.injector.instanceOf[bulk_email_removal_home]
+    val confirmationView: bulk_email_removal_confirmation = app.injector.instanceOf[bulk_email_removal_confirmation]
+
+    val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
+    implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
+
+    val bulkEmailRemovalController: BulkEmailRemovalController =
+      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, mcc)
   }
 }

@@ -27,5 +27,5 @@ object BulkUploadErrorMessages {
     "Invalid File Format. The uploaded file format could not be processed. Please enter a valid .csv file format."
   val tooManyUploadedNinosFormat = "Too many Ninos were uploaded (%d)"
   val noUploadedNinos = "The uploaded file had no Ninos"
-
+  val noEntryFound = "The uploaded file had no record"
 }
