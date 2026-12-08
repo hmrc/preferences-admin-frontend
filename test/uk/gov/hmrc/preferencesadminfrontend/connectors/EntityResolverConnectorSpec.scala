@@ -445,4 +445,57 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
 
   }
 
+  "fraudEmailOptOut" must {
+    def stubOptOut(taxIdentifier: TaxIdentifier, statusCode: Int, response: String): Unit =
+      wireMockServer.stubFor(
+        WireMock
+          .post(
+            WireMock.urlPathEqualTo(
+              s"/entity-resolver-admin/fraud-email-manual-opt-out"
+            )
+          )
+          .willReturn(
+            WireMock
+              .aResponse()
+              .withStatus(statusCode)
+              .withBody(response)
+          )
+      )
+
+    "return true if status is OK (user is opted out)" in new TestCase {
+      stubOptOut(sautr, Status.OK, "")
+      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+
+      result mustBe OptedOut
+    }
+
+    "return false if CONFLICT" in new TestCase {
+      stubOptOut(sautr, Status.CONFLICT, "")
+      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+
+      result mustBe AlreadyOptedOut
+    }
+
+    "return false if NOT_FOUND" in new TestCase {
+      stubOptOut(sautr, Status.NOT_FOUND, "")
+
+      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+      result mustBe PreferenceNotFound
+    }
+
+    "return false if PRECONDITION_FAILED" in new TestCase {
+      stubOptOut(sautr, Status.PRECONDITION_FAILED, "")
+      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+
+      result mustBe PreferenceNotFound
+    }
+
+    "return a failed future for an unhandles status code" in new TestCase {
+      stubOptOut(sautr, Status.INTERNAL_SERVER_ERROR, "")
+
+      val result: Throwable = entityResolverConnector.optOut(sautr).failed.futureValue
+      result mustBe an[UnexpectedOptOutResponse]
+    }
+  }
+
 }

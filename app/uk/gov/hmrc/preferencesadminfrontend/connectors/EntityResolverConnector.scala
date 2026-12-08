@@ -16,22 +16,25 @@
 
 package uk.gov.hmrc.preferencesadminfrontend.connectors
 
-import javax.inject.{ Inject, Singleton }
-import java.time.{ Instant, ZonedDateTime }
+import javax.inject.{Inject, Singleton}
+import java.time.{Instant, ZonedDateTime}
 import play.api.Logger
 import play.api.http.Status
-import play.api.libs.functional.syntax._
-import play.api.libs.json._
-import uk.gov.hmrc.http._
+import play.api.libs.functional.syntax.*
+import play.api.libs.json.*
+import uk.gov.hmrc.http.*
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
-import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
-import cats.syntax.either._
-import uk.gov.hmrc.http.HttpReads.Implicits.{ readFromJson, readOptionOfNotFound, readRaw }
+import uk.gov.hmrc.preferencesadminfrontend.services.model.{Email, EntityId, TaxIdentifier}
+import cats.syntax.either.*
+import uk.gov.hmrc.http.HttpReads.Implicits.{readFromJson, readOptionOfNotFound, readRaw}
 import uk.gov.hmrc.http.client.HttpClientV2
+import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
 
 import java.net.URI
-import scala.concurrent.{ ExecutionContext, Future }
+import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
+import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
+import uk.gov.hmrc.domain.Nino
 
 object EntityResolverConnector {
   val configKey: String = "entity-resolver"
@@ -140,6 +143,40 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
 
           case _ =>
             val exception = new UnexpectedOptOutResponse(taxId, httpResponse.status, httpResponse.body)
+            logger.error(exception.getMessage, exception)
+            Future.failed(exception)
+        }
+      }
+  }
+
+  def fraudEmailOptOut(payload: FraudEmailPayload)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[OptOutResult] = {
+
+    def warnNotOptedOut(status: Int): Unit =
+      logger.warn(s"Unable to manually opt-out ${payload.nino} user with email ${payload.email}. Status: $status")
+
+    httpClient
+      .post(new URI(s"$serviceUrl/entity-resolver-admin/fraud-email-manual-opt-out").toURL)
+      .withBody(Json.toJson(payload))
+      .execute[HttpResponse]
+      .flatMap { httpResponse =>
+        httpResponse.status match {
+          case Status.OK =>
+            Future.successful(OptedOut)
+
+          case Status.CONFLICT =>
+            warnNotOptedOut(httpResponse.status)
+            Future.successful(AlreadyOptedOut)
+
+          case Status.NOT_FOUND =>
+            warnNotOptedOut(httpResponse.status)
+            Future.successful(PreferenceNotFound)
+
+          case Status.PRECONDITION_FAILED =>
+            warnNotOptedOut(httpResponse.status)
+            Future.successful(PreferenceNotFound)
+
+          case _ =>
+            val exception = new UnexpectedOptOutResponse(TaxIdentifier.ninoIdentifier(payload.nino), httpResponse.status, httpResponse.body)
             logger.error(exception.getMessage, exception)
             Future.failed(exception)
         }

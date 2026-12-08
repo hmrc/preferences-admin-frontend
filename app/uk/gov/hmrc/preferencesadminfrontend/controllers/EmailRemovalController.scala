@@ -22,14 +22,14 @@ import play.api.mvc.*
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
-import uk.gov.hmrc.preferencesadminfrontend.views.html.test_email_removal
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_email_removal_home
 
 import javax.inject.{ Inject, Singleton }
 import scala.concurrent.{ ExecutionContext, Future }
 
 @Singleton
 class EmailRemovalController @Inject() (
-  view: test_email_removal,
+  view: bulk_email_removal_home,
   strideAuth: StrideAuth,
   val mcc: MessagesControllerComponents
 )(implicit
@@ -40,4 +40,7 @@ class EmailRemovalController @Inject() (
   val showPage: Action[AnyContent] = strideAuth.authorisedFromStride { implicit request => user =>
     Future.successful(Ok(view(user.email)))
   }
+
+  def uploadAndProcess(): Nothing = ???
+
 }

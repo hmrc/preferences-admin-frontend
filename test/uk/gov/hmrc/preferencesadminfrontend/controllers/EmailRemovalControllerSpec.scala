@@ -34,7 +34,7 @@ import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
-import uk.gov.hmrc.preferencesadminfrontend.views.html.test_email_removal
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_email_removal_home
 
 import scala.concurrent.ExecutionContext.Implicits.global
 
@@ -47,7 +47,7 @@ class EmailRemovalControllerSpec extends PlaySpec with GuiceOneAppPerSuite with 
   protected lazy val authConnector: AuthConnector = MockitoSugar.mock[AuthConnector]
   val defaultActionBuilder: DefaultActionBuilder = app.injector.instanceOf[DefaultActionBuilder]
   val strideAuth = new FakeStrideAuth(authConnector, servicesConfig, defaultActionBuilder)
-  val view: test_email_removal = app.injector.instanceOf[test_email_removal]
+  val view: bulk_email_removal_home = app.injector.instanceOf[bulk_email_removal_home]
   val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
   implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
 

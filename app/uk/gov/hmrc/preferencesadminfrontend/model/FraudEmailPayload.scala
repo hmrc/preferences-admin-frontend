@@ -1,4 +1,4 @@
-@*
+/*
  * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,16 +12,14 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *@
+ */
 
-@import uk.gov.hmrc.preferencesadminfrontend.views.TemplateHelper
-@this(layout: Layout, govukBreadcrumbs: GovukBreadcrumbs)
+package uk.gov.hmrc.preferencesadminfrontend.model
 
-@(user: String)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
+import play.api.libs.json.{ Json, OFormat }
 
-@layout(pageTitle = "Home") {
-    <div>
-        <h1 class="govuk-heading-l">Test Page accessed via @user</h1>
-        <p class="govuk-body-m">You can access this page only via stride with SRS role & Email address</p>
-    </div>
+case class FraudEmailPayload(nino: String, sautr: String, email: String)
+
+object FraudEmailPayload {
+  implicit val fraudEmailFormats: OFormat[FraudEmailPayload] = Json.format[FraudEmailPayload]
 }
