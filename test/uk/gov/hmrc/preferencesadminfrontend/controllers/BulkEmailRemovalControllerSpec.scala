@@ -17,6 +17,8 @@
 package uk.gov.hmrc.preferencesadminfrontend.controllers
 
 import org.apache.pekko.stream.Materializer
+import org.apache.pekko.util.ByteString
+import org.mockito.Mockito.when
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar
 import org.scalatestplus.play.PlaySpec
@@ -25,7 +27,7 @@ import play.api.Application
 import play.api.http.*
 import play.api.i18n.MessagesApi
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
+import play.api.mvc.{DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result}
 import play.api.test.CSRFTokenHelper.CSRFFRequestHeader
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
@@ -34,12 +36,16 @@ import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
-import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{bulk_email_removal_confirmation, bulk_email_removal_home}
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import play.api.libs.Files.TemporaryFile
+import play.api.libs.streams.Accumulator
 import play.api.mvc.MultipartFormData.FilePart
+import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
+
+import java.nio.file.Path
 
 class BulkEmailRemovalControllerSpec
     extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
@@ -84,17 +90,40 @@ class BulkEmailRemovalControllerSpec
     val fakeRequest =
       FakeRequest("POST", routes.BulkEmailRemovalController.uploadBulkEmailsAndProcess().url).withCSRFToken
 
+    "return 400 when form binding fails" in new TestCase {
+      val result: Accumulator[ByteString, Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest)
+
+      status(result) mustBe BAD_REQUEST
+    }
+
     "return 200 but display no entries were found if file was empty" in new TestCase {
+      val formData = MultipartFormData[TemporaryFile](
+        dataParts = Map.empty,
+        files = Seq(),
+        badParts = Seq.empty
+      )
+
+      val result: Future[Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+
+      status(result) mustBe OK
+      val body: String = contentAsString(result)
+
+      body must include(BulkUploadErrorMessages.noEntryFound)
+    }
+
+    "return 200 when file has one entry and is processed successfully" in new TestCase {
       val formData = MultipartFormData[TemporaryFile](
         dataParts = Map.empty,
         files = Seq(filePart),
         badParts = Seq.empty
       )
 
-      val result = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+      val result: Future[Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
 
       status(result) mustBe OK
       val body: String = contentAsString(result)
+
+      body must include("Successfully opted out 1 records")
     }
   }
 
