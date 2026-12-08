@@ -30,6 +30,8 @@ class BulkEmailRemovalHomeSpec extends ViewSpecBase {
       implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply("test_user").body)
 
       shouldContainCorrectTitle()
+      shouldContainCorrectHeading()
+      shouldContainCorrectCsvLabel()
       shouldContainCorrectActionButton()
       shouldContainInputFileButtonWithFileTypeCsv()
     }
@@ -37,6 +39,12 @@ class BulkEmailRemovalHomeSpec extends ViewSpecBase {
 
   private def shouldContainCorrectTitle(implicit view: Document) =
     view.title() shouldBe "Bulk Email Removal Home"
+
+  private def shouldContainCorrectHeading(implicit view: Document) =
+    view.getElementsByTag("h1").text() shouldBe "Fraud Email Bulk Opt Out"
+
+  private def shouldContainCorrectCsvLabel(implicit view: Document) =
+    view.getElementsByTag("label").text() shouldBe "Upload a CSV file for Bulk Fraud Email Opt Outs"
 
   private def shouldContainCorrectActionButton(implicit view: Document) =
     view.getElementById("upload-and-process").text() shouldBe "Upload and Process"

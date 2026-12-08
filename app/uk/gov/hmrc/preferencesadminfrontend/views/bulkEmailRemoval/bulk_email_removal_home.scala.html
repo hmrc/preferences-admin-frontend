@@ -19,16 +19,18 @@
 @import scala.concurrent.ExecutionContext.Implicits.global
 @import uk.gov.hmrc.preferencesadminfrontend.controllers.routes
 
-@this(layout: Layout, govukBreadcrumbs: GovukBreadcrumbs, form: FormWithCSRF)
+@this(layout: Layout, form: FormWithCSRF)
 
 @(user: String)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
 
 @layout(pageTitle = "Bulk Email Removal Home") {
+    <h1 class="govuk-heading-l">Fraud Email Bulk Opt Out</h1>
+
     <div class="govuk-button-group">
         @form(action = routes.CsvUploadController.upload(), Symbol("enctype")-> "multipart/form-data") {
         <div class="govuk-form-group">
             <label class="govuk-heading-m" for="csv-upload">
-                Upload a CSV file
+                Upload a CSV file for Bulk Fraud Email Opt Outs
             </label>
             <input class="govuk-file-upload" id="csv-upload" name="csvFile" type="file" accept=".csv">
         </div>
