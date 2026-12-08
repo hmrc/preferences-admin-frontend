@@ -17,7 +17,7 @@
 package uk.gov.hmrc.preferencesadminfrontend.views.bulkEmailRemoval
 
 import org.jsoup.Jsoup
-import org.jsoup.nodes.{Document, Element}
+import org.jsoup.nodes.{ Document, Element }
 import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
@@ -35,13 +35,11 @@ class BulkEmailRemovalHomeSpec extends ViewSpecBase {
     }
   }
 
-  private def shouldContainCorrectTitle(implicit view: Document) = {
+  private def shouldContainCorrectTitle(implicit view: Document) =
     view.title() shouldBe "Bulk Email Removal Home"
-  }
 
-  private def shouldContainCorrectActionButton(implicit view: Document) = {
+  private def shouldContainCorrectActionButton(implicit view: Document) =
     view.getElementById("upload-and-process").text() shouldBe "Upload and Process"
-  }
 
   private def shouldContainInputFileButtonWithFileTypeCsv(implicit view: Document) = {
     val inputFileComponent: Element = view.getElementById("csv-upload")

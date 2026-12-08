@@ -20,6 +20,7 @@ import com.github.tomakehurst.wiremock.client.WireMock
 import play.api.http.Status
 import play.api.libs.json.*
 import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ConnectorBaseSpec
 
@@ -30,16 +31,21 @@ import scala.util.Random
 class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnector.configKey) {
 
   class TestCase {
+    val emptyString = ""
+
     val sautr = TaxIdentifier("sautr", Random.nextInt(1000000).toString)
     val nino = TaxIdentifier("nino", "NA000914D")
     val itsaId = TaxIdentifier("HMRC-MTD-IT", "XYIT00000067034")
     val entityId: String = Random.nextInt(1000000).toString
+    val email: String = "test@test.com"
+
+    val fraudEmailPayLoad = FraudEmailPayload(nino.value, sautr.value, email)
 
     implicit val hc: HeaderCarrier = HeaderCarrier()
 
     val entityResolverConnector: EntityResolverConnector = app.injector.instanceOf[EntityResolverConnector]
 
-    def taxIdentifiersResponseFor(taxIds: TaxIdentifier*) = {
+    def taxIdentifiersResponseFor(taxIds: TaxIdentifier*): JsObject = {
       val taxIdsJson: Seq[(String, JsValue)] = taxIds.map { case TaxIdentifier(name, value) =>
         name -> JsString(value)
       }
@@ -446,7 +452,7 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
   }
 
   "fraudEmailOptOut" must {
-    def stubOptOut(taxIdentifier: TaxIdentifier, statusCode: Int, response: String): Unit =
+    def stubOptOut(taxIdentifier: TaxIdentifier, statusCode: Int, payLoad: FraudEmailPayload, response: String): Unit =
       wireMockServer.stubFor(
         WireMock
           .post(
@@ -454,6 +460,7 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
               s"/entity-resolver-admin/fraud-email-manual-opt-out"
             )
           )
+          .withRequestBody(WireMock.equalToJson(Json.toJson(payLoad).toString))
           .willReturn(
             WireMock
               .aResponse()
@@ -463,37 +470,37 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
       )
 
     "return true if status is OK (user is opted out)" in new TestCase {
-      stubOptOut(sautr, Status.OK, "")
-      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+      stubOptOut(sautr, Status.OK, fraudEmailPayLoad, emptyString)
+      val result: OptOutResult = entityResolverConnector.fraudEmailOptOut(fraudEmailPayLoad).futureValue
 
       result mustBe OptedOut
     }
 
     "return false if CONFLICT" in new TestCase {
-      stubOptOut(sautr, Status.CONFLICT, "")
-      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+      stubOptOut(sautr, Status.CONFLICT, fraudEmailPayLoad, emptyString)
+      val result: OptOutResult = entityResolverConnector.fraudEmailOptOut(fraudEmailPayLoad).futureValue
 
       result mustBe AlreadyOptedOut
     }
 
     "return false if NOT_FOUND" in new TestCase {
-      stubOptOut(sautr, Status.NOT_FOUND, "")
+      stubOptOut(sautr, Status.NOT_FOUND, fraudEmailPayLoad, emptyString)
 
-      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+      val result: OptOutResult = entityResolverConnector.fraudEmailOptOut(fraudEmailPayLoad).futureValue
       result mustBe PreferenceNotFound
     }
 
     "return false if PRECONDITION_FAILED" in new TestCase {
-      stubOptOut(sautr, Status.PRECONDITION_FAILED, "")
-      val result: OptOutResult = entityResolverConnector.optOut(sautr).futureValue
+      stubOptOut(sautr, Status.PRECONDITION_FAILED, fraudEmailPayLoad, emptyString)
+      val result: OptOutResult = entityResolverConnector.fraudEmailOptOut(fraudEmailPayLoad).futureValue
 
       result mustBe PreferenceNotFound
     }
 
     "return a failed future for an unhandles status code" in new TestCase {
-      stubOptOut(sautr, Status.INTERNAL_SERVER_ERROR, "")
+      stubOptOut(sautr, Status.INTERNAL_SERVER_ERROR, fraudEmailPayLoad, emptyString)
 
-      val result: Throwable = entityResolverConnector.optOut(sautr).failed.futureValue
+      val result: Throwable = entityResolverConnector.fraudEmailOptOut(fraudEmailPayLoad).failed.futureValue
       result mustBe an[UnexpectedOptOutResponse]
     }
   }
