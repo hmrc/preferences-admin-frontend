@@ -28,7 +28,7 @@ import javax.inject.{ Inject, Singleton }
 import scala.concurrent.{ ExecutionContext, Future }
 
 @Singleton
-class EmailRemovalController @Inject() (
+class BulkEmailRemovalController @Inject() (
   view: bulk_email_removal_home,
   strideAuth: StrideAuth,
   val mcc: MessagesControllerComponents

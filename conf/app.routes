@@ -7,7 +7,7 @@ POST        /login                                      uk.gov.hmrc.preferencesa
 GET         /logout                                     uk.gov.hmrc.preferencesadminfrontend.controllers.LoginController.logoutAction()
 GET         /                                           uk.gov.hmrc.preferencesadminfrontend.controllers.LoginController.showLoginPage()
 GET         /home                                       uk.gov.hmrc.preferencesadminfrontend.controllers.HomeController.showHomePage()
-GET         /emailRemoval                               uk.gov.hmrc.preferencesadminfrontend.controllers.EmailRemovalController.showPage()
+GET         /bulk-email-removal                         uk.gov.hmrc.preferencesadminfrontend.controllers.BulkEmailRemovalController.showPage()
 GET         /combinedAuth                               uk.gov.hmrc.preferencesadminfrontend.controllers.CombinedAuthController.showPage()
 GET         /decode                                     uk.gov.hmrc.preferencesadminfrontend.controllers.MultiSearchController.showDecodePage()
 GET         /multi-search                               uk.gov.hmrc.preferencesadminfrontend.controllers.MultiSearchController.showMultiSearchPage()

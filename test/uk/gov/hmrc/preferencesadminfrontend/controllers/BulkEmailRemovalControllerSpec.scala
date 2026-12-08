@@ -38,29 +38,32 @@ import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_ema
 
 import scala.concurrent.ExecutionContext.Implicits.global
 
-class EmailRemovalControllerSpec extends PlaySpec with GuiceOneAppPerSuite with SpecBase with ScalaFutures {
+class BulkEmailRemovalControllerSpec extends PlaySpec with GuiceOneAppPerSuite with SpecBase with ScalaFutures {
 
   implicit lazy val materializer: Materializer = app.materializer
   override implicit lazy val app: Application = GuiceApplicationBuilder().build()
   implicit val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
   implicit val servicesConfig: ServicesConfig = app.injector.instanceOf[ServicesConfig]
+
   protected lazy val authConnector: AuthConnector = MockitoSugar.mock[AuthConnector]
+
   val defaultActionBuilder: DefaultActionBuilder = app.injector.instanceOf[DefaultActionBuilder]
   val strideAuth = new FakeStrideAuth(authConnector, servicesConfig, defaultActionBuilder)
+
   val view: bulk_email_removal_home = app.injector.instanceOf[bulk_email_removal_home]
   val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
   implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
 
-  val emailRemovalController: EmailRemovalController = new EmailRemovalController(view, strideAuth, mcc)
+  val bulkEmailRemovalController: BulkEmailRemovalController = new BulkEmailRemovalController(view, strideAuth, mcc)
 
-  "GET /emailRemoval" should {
+  "GET /bulk-email-removal" should {
     "return 200" in {
-      val result = emailRemovalController.showPage()(FakeRequest("GET", "/emailRemoval").withCSRFToken)
+      val result = bulkEmailRemovalController.showPage()(FakeRequest("GET", "/bulk-email-removal").withCSRFToken)
       status(result) mustBe Status.OK
     }
 
     "return HTML" in {
-      val result = emailRemovalController.showPage()(FakeRequest("GET", "/emailRemoval").withCSRFToken)
+      val result = bulkEmailRemovalController.showPage()(FakeRequest("GET", "/bulk-email-removal").withCSRFToken)
       contentType(result) mustBe Some("text/html")
       charset(result) mustBe Some("utf-8")
     }

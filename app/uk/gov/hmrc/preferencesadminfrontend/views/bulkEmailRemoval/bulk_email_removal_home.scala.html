@@ -28,13 +28,14 @@
 
     <div class="govuk-button-group">
         @form(action = routes.CsvUploadController.upload(), Symbol("enctype")-> "multipart/form-data") {
-        <div class="govuk-form-group">
-            <label class="govuk-heading-m" for="csv-upload">
-                Upload a CSV file for Bulk Fraud Email Opt Outs
-            </label>
-            <input class="govuk-file-upload" id="csv-upload" name="csvFile" type="file" accept=".csv">
-        </div>
-        <button type="submit" id="upload-and-process" data-module="govuk-button" class="govuk-button" >Upload and Process</button>
+            <div class="govuk-form-group">
+                <label class="govuk-heading-m" for="csv-upload">
+                    Upload a CSV file for Bulk Fraud Email Opt Outs
+                </label>
+                <input class="govuk-file-upload" id="csv-upload" name="csvFile" type="file" accept=".csv">
+            </div>
+
+            <button type="submit" id="upload-and-process" data-module="govuk-button" class="govuk-button" >Upload and Process</button>
         }
     </div>
 }
