@@ -38,8 +38,7 @@ import scala.concurrent.{ ExecutionContext, Future }
 class BulkFraudEmailOptOutsService @Inject() (
   entityResolverConnector: EntityResolverConnector,
   bulkOptOutsConfig: BulkOptOutsConfig
-)(implicit ec: ExecutionContext)
-    extends Logging {
+) extends Logging {
 
   private val expectedHeaders = Seq("nino", "utr", "email")
 
@@ -160,7 +159,7 @@ class BulkFraudEmailOptOutsService @Inject() (
 
   def processFraudEmailRecords(
     emailRecords: Seq[FraudEmailPayload]
-  )(implicit mat: Materializer, hc: HeaderCarrier): Future[List[BulkEmailOptOutResult]] =
+  )(implicit ec: ExecutionContext, mat: Materializer, hc: HeaderCarrier): Future[List[BulkEmailOptOutResult]] =
     Source(emailRecords)
       .throttle(bulkOptOutsConfig.maxOptOutsPerSecond, 1.second)
       .mapAsync(parallelism = 2) { emailRecord =>
@@ -170,7 +169,7 @@ class BulkFraudEmailOptOutsService @Inject() (
             ProcessedBulkEmailOptOutResult(emailRecord.email, optOutResult)
           }
           .recover { case throwable: Throwable =>
-            logger.error(s"Bulk opt out processing failed for nino ${emailRecord.email} record", throwable)
+            logger.error(s"Bulk opt out processing failed for ${emailRecord.email} record", throwable)
             FailedCallBulkEmailOptOutResult(emailRecord.email)
           }
       }

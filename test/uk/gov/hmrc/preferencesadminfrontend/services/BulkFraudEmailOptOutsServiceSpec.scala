@@ -16,14 +16,23 @@
 
 package uk.gov.hmrc.preferencesadminfrontend.services
 
-import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
+import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.stream.Materializer
+import org.scalatestplus.mockito.MockitoSugar
+import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailPayload, OptedOut, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.{ Files, Path }
+import scala.concurrent.{ ExecutionContextExecutor, Future }
+import play.api.test.Helpers.*
+import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
+import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
+import org.mockito.Mockito.when
 
-class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
+class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
 
   "readBulkEmailOptOutsFromFile" should {
 
@@ -236,9 +245,75 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
     }
   }
 
-  trait TestCase {
+  "processFraudEmailRecords" should {
+    "return an empty list when input emailRecords are empty" in new TestCase {
+      val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(Seq.empty))
+      result shouldBe empty
+    }
 
-    val service: BulkFraudEmailOptOutsService = application.injector.instanceOf[BulkFraudEmailOptOutsService]
+    "process the email records and opt-out the records successfully" in new TestCase {
+      when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord1)).thenReturn(Future.successful(OptedOut))
+      when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord2)).thenReturn(Future.successful(OptedOut))
+
+      val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(emailRecords))
+
+      result shouldBe List(
+        ProcessedBulkEmailOptOutResult(testEmail1, OptedOut),
+        ProcessedBulkEmailOptOutResult(testEmail2, OptedOut)
+      )
+    }
+
+    "process the email records, opt-out successfully and process the failure" in new TestCase {
+      when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord1)).thenReturn(Future.successful(OptedOut))
+      when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord2))
+        .thenReturn(Future.failed(new RuntimeException("Error occurred while calling connector")))
+
+      val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(emailRecords))
+
+      result shouldBe List(
+        ProcessedBulkEmailOptOutResult(testEmail1, OptedOut),
+        FailedCallBulkEmailOptOutResult(testEmail2)
+      )
+    }
+
+    "process the email records, opt-out successfully when the provided record are already opted out" in new TestCase {
+      when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord1)).thenReturn(Future.successful(AlreadyOptedOut))
+      when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord2)).thenReturn(Future.successful(AlreadyOptedOut))
+
+      val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(emailRecords))
+
+      result shouldBe List(
+        ProcessedBulkEmailOptOutResult(testEmail1, AlreadyOptedOut),
+        ProcessedBulkEmailOptOutResult(testEmail2, AlreadyOptedOut)
+      )
+    }
+  }
+
+  trait TestCase {
+    val maxUploadEntries = 100
+    val maxOptOutsPerSecond = 10
+
+    val testEmail1 = "test@test.com"
+    val testEmail2 = "test1@test.com"
+
+    val emailRecord1 = FraudEmailPayload("NA000914D", "1234567890", testEmail1)
+    val emailRecord2 = FraudEmailPayload("NA000914D", "1234567891", testEmail2)
+
+    val emailRecords: Seq[FraudEmailPayload] = Seq(emailRecord1, emailRecord2)
+
+    implicit val system: ActorSystem = ActorSystem("BulkFraudEmailOptOutServiceSpec")
+
+    implicit val mat: Materializer = Materializer(system)
+    implicit val executionContext: ExecutionContextExecutor = mat.executionContext
+    implicit val hc: HeaderCarrier = HeaderCarrier()
+
+    val mockEntityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]
+
+    val service: BulkFraudEmailOptOutsService =
+      new BulkFraudEmailOptOutsService(
+        mockEntityResolverConnector,
+        BulkOptOutsConfig(maxUploadEntries, maxOptOutsPerSecond)
+      )
 
     def createCsvFile(content: String): Path = {
       val file = Files.createTempFile("emails", ".csv")

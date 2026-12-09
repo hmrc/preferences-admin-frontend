@@ -65,13 +65,6 @@ class BulkEmailRemovalControllerSpec
   }
 
   "uploadBulkEmailsAndProcess (POST /bulk-email-removal/confirmation)" should {
-    def filePart: FilePart[TemporaryFile] = FilePart(
-      key = "csvFile",
-      filename = "fraudEmails.csv",
-      contentType = Some("text/csv"),
-      ref = mock[TemporaryFile]
-    )
-
     val fakeRequest =
       FakeRequest("POST", routes.BulkEmailRemovalController.uploadBulkEmailsAndProcess().url).withCSRFToken
 
