@@ -57,6 +57,7 @@ class BulkEmailRemovalController @Inject() (
           bulkFraudEmailOptOutsService.readBulkEmailOptOutsFromFile(path) match {
             case Left(errorMsg) =>
               Future.successful(Ok(bulkEmailRemovalHomeView(Some(errorMsg))))
+
             case Right(emailRecords) =>
               Future.successful(Ok(bulkEmailRemovalConfirmationView(List("test@test.com"))))
           }

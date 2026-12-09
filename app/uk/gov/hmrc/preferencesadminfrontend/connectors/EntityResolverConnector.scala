@@ -28,7 +28,7 @@ import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, Ta
 import cats.syntax.either.*
 import uk.gov.hmrc.http.HttpReads.Implicits.{ readFromJson, readOptionOfNotFound, readRaw }
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailPayload, OptOutResult, OptedOut, PreferenceNotFound }
 
 import java.net.URI
 import scala.concurrent.{ ExecutionContext, Future }
@@ -202,18 +202,6 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
           case other => s"upstream error when confirming ITSA preference, $other ${httpResponse.body}".asLeft
         }
       }
-}
-
-sealed trait OptOutResult
-
-case object OptedOut extends OptOutResult
-
-case object AlreadyOptedOut extends OptOutResult {
-  val errorCode: String = "AlreadyOptedOut"
-}
-
-case object PreferenceNotFound extends OptOutResult {
-  val errorCode: String = "PreferenceNotFound"
 }
 
 case class Entity(sautr: Option[String], nino: Option[String], itsaId: Option[String])

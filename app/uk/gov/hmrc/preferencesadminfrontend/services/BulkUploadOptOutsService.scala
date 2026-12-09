@@ -23,7 +23,8 @@ import play.api.Logging
 import uk.gov.hmrc.domain.Nino
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
-import uk.gov.hmrc.preferencesadminfrontend.connectors.{ EntityResolverConnector, OptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
+import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkOptOutResult, FailedCallBulkOptOutResult, InvalidNinoBulkOptOutResult, ProcessedBulkOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.TaxIdentifier
 import uk.gov.hmrc.preferencesadminfrontend.services.model.csv.UploadedBulKOptOutNinos
 
@@ -32,15 +33,6 @@ import javax.inject.Inject
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ ExecutionContext, Future }
 import scala.util.Try
-
-sealed trait BulkOptOutResult {
-  val nino: String
-}
-sealed trait HasFailedBulkOptOutResult extends BulkOptOutResult
-
-case class InvalidNinoBulkOptOutResult(nino: String) extends HasFailedBulkOptOutResult
-case class FailedCallBulkOptOutResult(nino: String) extends HasFailedBulkOptOutResult
-case class ProcessedBulkOptOutResult(nino: String, optOutResult: OptOutResult) extends BulkOptOutResult
 
 class BulkUploadOptOutsService @Inject() (
   csvReader: CsvReader,

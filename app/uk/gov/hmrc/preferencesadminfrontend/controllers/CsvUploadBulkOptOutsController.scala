@@ -25,13 +25,12 @@ import play.api.mvc.*
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.config.{ AppConfig, BulkOptOutsConfig }
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkUploadOptOutsService
-import uk.gov.hmrc.preferencesadminfrontend.connectors.{ AlreadyOptedOut, OptedOut, PreferenceNotFound }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkOptOutResult, FailedCallBulkOptOutResult, InvalidNinoBulkOptOutResult, OptedOut, PreferenceNotFound, ProcessedBulkOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.csv.UploadedBulKOptOutNinos
 import uk.gov.hmrc.preferencesadminfrontend.views.html.{ csv_upload_bulk_opt_confirmation, csv_upload_bulk_opt_outs }
 
 import javax.inject.{ Inject, Singleton }
 import scala.concurrent.{ ExecutionContext, Future }
-import uk.gov.hmrc.preferencesadminfrontend.services.{ BulkOptOutResult, FailedCallBulkOptOutResult, InvalidNinoBulkOptOutResult, ProcessedBulkOptOutResult }
 
 @Singleton
 class CsvUploadBulkOptOutsController @Inject() (

@@ -20,15 +20,27 @@ import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 
 import javax.inject.Inject
 import org.apache.commons.csv.*
+import org.apache.pekko.stream.Materializer
+import org.apache.pekko.stream.scaladsl.{ Sink, Source }
+import play.api.Logging
+import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import scala.jdk.CollectionConverters.*
-import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
+import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailPayload, ProcessedBulkEmailOptOutResult }
 
+import scala.concurrent.duration.DurationInt
 import java.nio.file.Path
+import scala.concurrent.{ ExecutionContext, Future }
 
-class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityResolverConnector) {
+class BulkFraudEmailOptOutsService @Inject() (
+  entityResolverConnector: EntityResolverConnector,
+  bulkOptOutsConfig: BulkOptOutsConfig
+)(implicit ec: ExecutionContext)
+    extends Logging {
+
   private val expectedHeaders = Seq("nino", "utr", "email")
 
   def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailPayload]] =
@@ -145,5 +157,24 @@ class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityRes
       case None        => Right(validatedUsers.collect { case Right(fraudEmailPayload) => fraudEmailPayload })
     }
   }
+
+  def processFraudEmailRecords(
+    emailRecords: Seq[FraudEmailPayload]
+  )(implicit mat: Materializer, hc: HeaderCarrier): Future[List[BulkEmailOptOutResult]] =
+    Source(emailRecords)
+      .throttle(bulkOptOutsConfig.maxOptOutsPerSecond, 1.second)
+      .mapAsync(parallelism = 2) { emailRecord =>
+        entityResolverConnector
+          .fraudEmailOptOut(emailRecord)
+          .map { optOutResult =>
+            ProcessedBulkEmailOptOutResult(emailRecord.email, optOutResult)
+          }
+          .recover { case throwable: Throwable =>
+            logger.error(s"Bulk opt out processing failed for nino ${emailRecord.email} record", throwable)
+            FailedCallBulkEmailOptOutResult(emailRecord.email)
+          }
+      }
+      .runWith(Sink.seq)
+      .map(results => results.toList)
 
 }

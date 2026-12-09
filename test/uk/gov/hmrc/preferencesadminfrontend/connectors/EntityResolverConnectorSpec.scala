@@ -20,7 +20,7 @@ import com.github.tomakehurst.wiremock.client.WireMock
 import play.api.http.Status
 import play.api.libs.json.*
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailPayload, OptOutResult, OptedOut, PreferenceNotFound }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ConnectorBaseSpec
 

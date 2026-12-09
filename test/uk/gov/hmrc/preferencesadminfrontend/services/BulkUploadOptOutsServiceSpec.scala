@@ -29,6 +29,7 @@ import org.scalatestplus.mockito.MockitoSugar
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.connectors.*
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkOptOutResult, FailedCallBulkOptOutResult, InvalidNinoBulkOptOutResult, OptOutResult, OptedOut, PreferenceNotFound, ProcessedBulkOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.TaxIdentifier
 import uk.gov.hmrc.preferencesadminfrontend.services.model.csv.UploadedBulKOptOutNinos
 
