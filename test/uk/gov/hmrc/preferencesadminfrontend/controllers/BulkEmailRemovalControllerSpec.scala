@@ -18,7 +18,6 @@ package uk.gov.hmrc.preferencesadminfrontend.controllers
 
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.util.ByteString
-import org.mockito.Mockito.when
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar
 import org.scalatestplus.play.PlaySpec
@@ -27,7 +26,7 @@ import play.api.Application
 import play.api.http.*
 import play.api.i18n.MessagesApi
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.{DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result}
+import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
 import play.api.test.CSRFTokenHelper.CSRFFRequestHeader
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
@@ -36,7 +35,7 @@ import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
-import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{bulk_email_removal_confirmation, bulk_email_removal_home}
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
@@ -45,26 +44,8 @@ import play.api.libs.streams.Accumulator
 import play.api.mvc.MultipartFormData.FilePart
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
 
-import java.nio.file.Path
-
 class BulkEmailRemovalControllerSpec
     extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
-
-  /*implicit lazy val materializer: Materializer = app.materializer
-  override implicit lazy val app: Application = GuiceApplicationBuilder().build()
-  implicit val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
-  implicit val servicesConfig: ServicesConfig = app.injector.instanceOf[ServicesConfig]
-
-  protected lazy val authConnector: AuthConnector = MockitoSugar.mock[AuthConnector]
-
-  val defaultActionBuilder: DefaultActionBuilder = app.injector.instanceOf[DefaultActionBuilder]
-  val strideAuth = new FakeStrideAuth(authConnector, servicesConfig, defaultActionBuilder)
-
-  val view: bulk_email_removal_home = app.injector.instanceOf[bulk_email_removal_home]
-  val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
-  implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
-   */
-  // val bulkEmailRemovalController: BulkEmailRemovalController = new BulkEmailRemovalController(view, strideAuth, mcc)
 
   "showPage /bulk-email-removal" should {
     "return 200" in new TestCase {
@@ -103,7 +84,8 @@ class BulkEmailRemovalControllerSpec
         badParts = Seq.empty
       )
 
-      val result: Future[Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+      val result: Future[Result] =
+        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
 
       status(result) mustBe OK
       val body: String = contentAsString(result)
@@ -118,7 +100,8 @@ class BulkEmailRemovalControllerSpec
         badParts = Seq.empty
       )
 
-      val result: Future[Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+      val result: Future[Result] =
+        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
 
       status(result) mustBe OK
       val body: String = contentAsString(result)
