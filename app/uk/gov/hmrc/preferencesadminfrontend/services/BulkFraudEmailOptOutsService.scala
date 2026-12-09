@@ -29,135 +29,124 @@ import uk.gov.hmrc.preferencesadminfrontend.model.FraudEmailPayload
 
 import java.nio.file.Path
 
-class BulkFraudEmailOptOutsService @Inject()(entityResolverConnector: EntityResolverConnector){
-    private val expectedHeaders = Seq("nino", "utr", "email")
+class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityResolverConnector) {
+  private val expectedHeaders = Seq("nino", "utr", "email")
 
-    def readBulkEmailOptOutsFromFile(file: File): Either[String, Seq[FraudEmailPayload]] = {
+  def readBulkEmailOptOutsFromFile(file: File): Either[String, Seq[FraudEmailPayload]] =
+    if (Option(file).isEmpty || !file.exists() || !file.isFile) {
+      Left("CSV file is missing")
 
-      if (Option(file).isEmpty || !file.exists() || !file.isFile) {
-        Left("CSV file is missing")
+    } else if (file.length() == 0) {
+      Left("CSV file is empty")
 
-      } else if (file.length() == 0) {
-        Left("CSV file is empty")
-
-      } else {
-        readAndValidateCsv(file)
-      }
+    } else {
+      readAndValidateCsv(file)
     }
 
-    private def readAndValidateCsv(file: File): Either[String, Seq[FraudEmailPayload]] = {
+  private def readAndValidateCsv(file: File): Either[String, Seq[FraudEmailPayload]] =
+    try {
+      val reader = Files.newBufferedReader(file.toPath, StandardCharsets.UTF_8)
+
       try {
-        val reader = Files.newBufferedReader(file.toPath, StandardCharsets.UTF_8)
+
+        val parser = CSVFormat.DEFAULT
+          .builder()
+          .setHeader()
+          .setSkipHeaderRecord(true)
+          .setTrim(true)
+          .get()
+          .parse(reader)
 
         try {
 
-          val parser = CSVFormat.DEFAULT
-            .builder()
-            .setHeader()
-            .setSkipHeaderRecord(true)
-            .setTrim(true)
-            .get()
-            .parse(reader)
+          val actualHeaders =
+            parser.getHeaderNames.asScala
+              .map(_.trim.toLowerCase)
+              .toSeq
 
-          try {
+          validateHeaders(actualHeaders).flatMap { _ =>
+            val records = parser.getRecords.asScala.toSeq
 
-            val actualHeaders =
-              parser.getHeaderNames.asScala
-                .map(_.trim.toLowerCase)
-                .toSeq
-
-            validateHeaders(actualHeaders).flatMap { _ =>
-              val records = parser.getRecords.asScala.toSeq
-
-              if (records.isEmpty) {
-                Left("CSV contains headers but no data")
-              } else {
-                validateRecords(records, actualHeaders)
-              }
+            if (records.isEmpty) {
+              Left("CSV contains headers but no data")
+            } else {
+              validateRecords(records, actualHeaders)
             }
-
-          } finally {
-            parser.close()
           }
 
-        } finally {
-          reader.close()
-        }
+        } finally
+          parser.close()
 
-      } catch {
-        case ex: Exception =>
-          Left(s"Unable to read CSV: ${ex.getMessage}")
+      } finally
+        reader.close()
+
+    } catch {
+      case ex: Exception =>
+        Left(s"Unable to read CSV: ${ex.getMessage}")
+    }
+
+  private def validateHeaders(actualHeaders: Seq[String]): Either[String, Unit] =
+    if (actualHeaders.isEmpty) {
+      Left("CSV headers are missing")
+
+    } else if (actualHeaders.distinct.size != actualHeaders.size) {
+      Left("CSV contains duplicate headers")
+
+    } else {
+      val missingHeaders =
+        expectedHeaders.diff(actualHeaders)
+
+      if (missingHeaders.nonEmpty) {
+        Left(
+          s"Required headers missing: ${missingHeaders.mkString(", ")}"
+        )
+      } else {
+        Right(())
       }
     }
 
-    private def validateHeaders(actualHeaders: Seq[String]): Either[String, Unit] = {
+  private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailPayload]] = {
 
-      if (actualHeaders.isEmpty) {
-        Left("CSV headers are missing")
+    val validatedUsers = records.zipWithIndex.map { case (record, index) =>
+      val rowNumber = index + 2
 
-      } else if (
-        actualHeaders.distinct.size != actualHeaders.size
-      ) {
-        Left("CSV contains duplicate headers")
-
+      if (record.size() != headers.size) {
+        Left(
+          s"Invalid number of columns at row $rowNumber"
+        )
       } else {
-        val missingHeaders =
-          expectedHeaders.diff(actualHeaders)
 
-        if (missingHeaders.nonEmpty) {
-          Left(
-            s"Required headers missing: ${missingHeaders.mkString(", ")}"
+        val nino = record.get("nino").trim
+        val sautr = record.get("utr").trim
+        val email = record.get("email").trim
+
+        if (nino.nonEmpty && sautr.nonEmpty && email.nonEmpty) {
+          Right(
+            FraudEmailPayload(
+              nino = nino,
+              sautr = sautr,
+              email = email
+            )
           )
         } else {
-          Right(())
-        }
-      }
-    }
-
-    private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailPayload]] = {
-
-      val validatedUsers = records.zipWithIndex.map {
-          case (record, index) =>
-
-            val rowNumber = index + 2
-
-            if (record.size() != headers.size) {
-              Left(
-                s"Invalid number of columns at row $rowNumber"
-              )
-            } else {
-
-              val nino = record.get("nino").trim
-              val sautr = record.get("utr").trim
-              val email = record.get("email").trim
-                println("=========== inside after getting record=========")
-              if(nino.nonEmpty && sautr.nonEmpty && email.nonEmpty) {
-                Right(
-                  FraudEmailPayload(
-                    nino = nino,
-                    sautr = sautr,
-                    email = email
-                  )
-                )
-              } else {
-                Left(
-                  s"nino or utr or email is missing at row $rowNumber"
-                )
-              }
-            }
-        }
-
-      validatedUsers.collectFirst {
-        case Left(error) => error
-      } match {
-        case Some(error) => Left(error)
-        case None =>
-          Right(
-            validatedUsers.collect {
-              case Right(fraudEmailPayload) => fraudEmailPayload
-            }
+          Left(
+            s"nino or utr or email is missing at row $rowNumber"
           )
+        }
       }
     }
+
+    validatedUsers.collectFirst { case Left(error) =>
+      error
+    } match {
+      case Some(error) => Left(error)
+      case None =>
+        Right(
+          validatedUsers.collect { case Right(fraudEmailPayload) =>
+            fraudEmailPayload
+          }
+        )
+    }
+  }
 
 }

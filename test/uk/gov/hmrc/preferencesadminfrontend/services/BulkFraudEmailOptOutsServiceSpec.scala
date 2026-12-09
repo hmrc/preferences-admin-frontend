@@ -48,9 +48,8 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
             FraudEmailPayload("AA270801A", "1234567892", "sarah@gmail.com")
           )
         )
-      } finally {
+      } finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when CSV file is missing" in new TestCase {
@@ -66,12 +65,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile("")
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("CSV file is empty")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when CSV headers are missing" in new TestCase {
@@ -82,14 +80,13 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left(
             "Required headers missing: nino, utr, email"
           )
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when required headers are missing" in new TestCase {
@@ -102,12 +99,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("Required headers missing: email")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when duplicate headers exist" in new TestCase {
@@ -119,12 +115,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("CSV contains duplicate headers")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when CSV contains headers but no data" in new TestCase {
@@ -133,12 +128,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("CSV contains headers but no data")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when nino is missing" in new TestCase {
@@ -150,12 +144,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("nino or utr or email is missing at row 2")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when email is missing" in new TestCase {
@@ -167,12 +160,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("nino or utr or email is missing at row 2")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when a record has fewer columns" in new TestCase {
@@ -184,12 +176,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("Invalid number of columns at row 2")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "return an error when a record has more columns" in new TestCase {
@@ -201,12 +192,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Left("Invalid number of columns at row 2")
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "accept headers with different casing and surrounding spaces" in new TestCase {
@@ -218,12 +208,11 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Right(Seq(FraudEmailPayload("NA000914D", "1234567890", "john@gmail.com")))
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
 
     "accept quoted values containing commas" in new TestCase {
@@ -235,16 +224,15 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase {
 
       val file: File = createCsvFile(csvContent)
 
-      try {
+      try
         service.readBulkEmailOptOutsFromFile(file) shouldBe
           Right(
             Seq(
               FraudEmailPayload("NA000914D", "1234567890", "john@gmail.com")
             )
           )
-      } finally {
+      finally
         Files.deleteIfExists(file.toPath)
-      }
     }
   }
 
