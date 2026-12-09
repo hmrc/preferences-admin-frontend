@@ -48,7 +48,7 @@ class BulkEmailRemovalConfirmationViewSpec extends ViewSpecBase {
   private def shouldContainCorrectStartAgainLink(implicit view: Document) = {
     val link: Element = view.getElementById("start-again")
     link.text() shouldBe "Start again"
-    link.attribute("href").getValue shouldBe "/bulk-email-removal"
+    link.attribute("href").getValue shouldBe "/paperless/admin/bulk-email-removal"
   }
 
   trait TestCase {
