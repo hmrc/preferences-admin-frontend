@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.preferencesadminfrontend.controllers
 
+import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.util.ByteString
 import org.scalatest.concurrent.ScalaFutures
@@ -140,6 +141,7 @@ class BulkEmailRemovalControllerSpec
     implicit lazy val materializer: Materializer = app.materializer
     implicit val messagesApi: MessagesApi = app.injector.instanceOf[MessagesApi]
     implicit val servicesConfig: ServicesConfig = app.injector.instanceOf[ServicesConfig]
+    implicit val system: ActorSystem = ActorSystem("BulkEamilRemovalControllerSpec")
 
     protected lazy val authConnector: AuthConnector = MockitoSugar.mock[AuthConnector]
 

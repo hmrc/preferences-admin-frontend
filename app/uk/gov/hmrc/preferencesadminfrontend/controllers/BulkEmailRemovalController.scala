@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.preferencesadminfrontend.controllers
 
+import org.apache.pekko.actor.ActorSystem
 import play.api.Logging
 import play.api.i18n.I18nSupport
 import play.api.libs.Files
@@ -40,7 +41,8 @@ class BulkEmailRemovalController @Inject() (
   val mcc: MessagesControllerComponents
 )(implicit
   appConfig: AppConfig,
-  ec: ExecutionContext
+  ec: ExecutionContext,
+  actorSystem: ActorSystem
 ) extends FrontendController(mcc) with I18nSupport with Logging {
 
   val showPage: Action[AnyContent] = strideAuth.authorisedFromStride { implicit request => user =>
@@ -59,7 +61,9 @@ class BulkEmailRemovalController @Inject() (
               Future.successful(Ok(bulkEmailRemovalHomeView(Some(errorMsg))))
 
             case Right(emailRecords) =>
-              Future.successful(Ok(bulkEmailRemovalConfirmationView(List("test@test.com"))))
+              bulkFraudEmailOptOutsService.processFraudEmailRecords(emailRecords).map { bulkOptOut =>
+                Ok(bulkEmailRemovalConfirmationView(bulkOptOut.collect(_.email)))
+              }
           }
         }
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
