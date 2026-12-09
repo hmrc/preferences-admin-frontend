@@ -61,7 +61,7 @@ class BulkEmailRemovalController @Inject() (
               Future.successful(Ok(bulkEmailRemovalConfirmationView(List("test@test.com"))))
           }
         }
-        .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noEntryFound)))))
+        .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
   }
 
 }

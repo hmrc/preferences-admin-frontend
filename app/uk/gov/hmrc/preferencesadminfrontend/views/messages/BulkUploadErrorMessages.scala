@@ -28,4 +28,5 @@ object BulkUploadErrorMessages {
   val tooManyUploadedNinosFormat = "Too many Ninos were uploaded (%d)"
   val noUploadedNinos = "The uploaded file had no Ninos"
   val noEntryFound = "The uploaded file had no record"
+  val noCsvFileSelected = "No CSV file has been chosen"
 }

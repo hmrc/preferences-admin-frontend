@@ -94,7 +94,7 @@ class BulkEmailRemovalControllerSpec
       status(result) mustBe OK
       val body: String = contentAsString(result)
 
-      body must include(BulkUploadErrorMessages.noEntryFound)
+      body must include(BulkUploadErrorMessages.noCsvFileSelected)
     }
 
     "return 200 when file has one entry and is processed successfully" in new TestCase {
