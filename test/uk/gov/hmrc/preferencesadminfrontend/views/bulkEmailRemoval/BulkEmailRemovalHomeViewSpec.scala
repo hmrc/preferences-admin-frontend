@@ -23,6 +23,7 @@ import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.bulk_email_removal_home
+import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
 
 class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
 
@@ -30,7 +31,7 @@ class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
     "display correct contents" when {
 
       "uploaded file has entries" in new TestCase {
-        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply(uploadedFileHadNoEntries = false).body)
+        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply().body)
 
         shouldContainCorrectTitle()
         shouldContainCorrectHeading()
@@ -41,14 +42,25 @@ class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
       }
 
       "uploaded file has no entries" in new TestCase {
-        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply(uploadedFileHadNoEntries = true).body)
+        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply(Some(BulkUploadErrorMessages.noEntryFound)).body)
 
         shouldContainCorrectTitle()
         shouldContainCorrectHeading()
         shouldContainCorrectCsvLabel()
         shouldContainCorrectActionButton()
         shouldContainInputFileButtonWithFileTypeCsv()
-        shouldDisplayTheErrorMessageForNoEntries()
+        shouldDisplayCorrectErrorMessageWithWarningText(BulkUploadErrorMessages.noEntryFound)
+      }
+
+      "uploaded file has missing headers" in new TestCase {
+        implicit val viewAsDoc: Document = Jsoup.parse(homeView.apply(Some("CSV headers are missing")).body)
+
+        shouldContainCorrectTitle()
+        shouldContainCorrectHeading()
+        shouldContainCorrectCsvLabel()
+        shouldContainCorrectActionButton()
+        shouldContainInputFileButtonWithFileTypeCsv()
+        shouldDisplayCorrectErrorMessageWithWarningText("CSV headers are missing")
       }
     }
   }
@@ -72,14 +84,15 @@ class BulkEmailRemovalHomeViewSpec extends ViewSpecBase {
     allowedFileType shouldBe ".csv"
   }
 
-  private def shouldDisplayTheErrorMessageForNoEntries(implicit view: Document) = {
-    val warningText: Elements = view.getElementsByClass("govuk-warning-text")
-    warningText.size() shouldBe 1
-  }
-
   private def shouldNotDisplayTheErrorMessageForNoEntries(implicit view: Document) = {
     val elements = view.getElementsByClass("govuk-warning-text")
     elements.size() shouldBe 0
+  }
+
+  private def shouldDisplayCorrectErrorMessageWithWarningText(errorMessage: String)(implicit view: Document) = {
+    val elements = view.getElementsByClass("govuk-warning-text")
+    elements.size() shouldBe 1
+    elements.get(0).text() should include(errorMessage)
   }
 
   trait TestCase {

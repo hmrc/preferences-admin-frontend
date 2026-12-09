@@ -22,7 +22,7 @@
 
 @this(layout: Layout, form: FormWithCSRF, govukWarningText : GovukWarningText)
 
-@(uploadedFileHadNoEntries:Boolean)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
+@(errorMessage:Option[String] = None)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
 
 @layout(pageTitle = "Bulk Email Removal Home") {
     <h1 class="govuk-heading-l">Fraud Email Bulk Opt Out</h1>
@@ -34,10 +34,10 @@
                     Upload a CSV file for Bulk Fraud Email Opt Outs
                 </label>
 
-                @if(uploadedFileHadNoEntries){
+                @if(errorMessage.isDefined){
                     @govukWarningText(WarningText(
                         iconFallbackText = Some("Warning"),
-                        content = Text(BulkUploadErrorMessages.noEntryFound)
+                        content = Text(errorMessage.get)
                     ))
                 }
 

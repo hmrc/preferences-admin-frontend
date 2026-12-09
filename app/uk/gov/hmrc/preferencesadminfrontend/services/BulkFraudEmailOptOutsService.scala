@@ -21,7 +21,6 @@ import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 import javax.inject.Inject
 import org.apache.commons.csv.*
 
-import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import scala.jdk.CollectionConverters.*
@@ -32,20 +31,20 @@ import java.nio.file.Path
 class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityResolverConnector) {
   private val expectedHeaders = Seq("nino", "utr", "email")
 
-  def readBulkEmailOptOutsFromFile(file: File): Either[String, Seq[FraudEmailPayload]] =
-    if (Option(file).isEmpty || !file.exists() || !file.isFile) {
+  def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailPayload]] =
+    if (Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path)) {
       Left("CSV file is missing")
 
-    } else if (file.length() == 0) {
+    } else if (Files.size(path) == 0) {
       Left("CSV file is empty")
 
     } else {
-      readAndValidateCsv(file)
+      readAndValidateCsv(path)
     }
 
-  private def readAndValidateCsv(file: File): Either[String, Seq[FraudEmailPayload]] =
+  private def readAndValidateCsv(path: Path): Either[String, Seq[FraudEmailPayload]] =
     try {
-      val reader = Files.newBufferedReader(file.toPath, StandardCharsets.UTF_8)
+      val reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)
 
       try {
 
@@ -61,7 +60,7 @@ class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityRes
 
           val actualHeaders =
             parser.getHeaderNames.asScala
-              .map(_.trim.toLowerCase)
+              .map(_.replace("\uFEFF", "").trim.toLowerCase)
               .toSeq
 
           validateHeaders(actualHeaders).flatMap { _ =>
@@ -93,8 +92,7 @@ class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityRes
       Left("CSV contains duplicate headers")
 
     } else {
-      val missingHeaders =
-        expectedHeaders.diff(actualHeaders)
+      val missingHeaders = expectedHeaders.diff(actualHeaders)
 
       if (missingHeaders.nonEmpty) {
         Left(
@@ -107,6 +105,10 @@ class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityRes
 
   private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailPayload]] = {
 
+    val ninoIndex = headers.indexOf("nino")
+    val utrIndex = headers.indexOf("utr")
+    val emailIndex = headers.indexOf("email")
+
     val validatedUsers = records.zipWithIndex.map { case (record, index) =>
       val rowNumber = index + 2
 
@@ -116,9 +118,9 @@ class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityRes
         )
       } else {
 
-        val nino = record.get("nino").trim
-        val sautr = record.get("utr").trim
-        val email = record.get("email").trim
+        val nino = record.get(ninoIndex).trim
+        val sautr = record.get(utrIndex).trim
+        val email = record.get(emailIndex).trim
 
         if (nino.nonEmpty && sautr.nonEmpty && email.nonEmpty) {
           Right(
@@ -140,12 +142,7 @@ class BulkFraudEmailOptOutsService @Inject() (entityResolverConnector: EntityRes
       error
     } match {
       case Some(error) => Left(error)
-      case None =>
-        Right(
-          validatedUsers.collect { case Right(fraudEmailPayload) =>
-            fraudEmailPayload
-          }
-        )
+      case None        => Right(validatedUsers.collect { case Right(fraudEmailPayload) => fraudEmailPayload })
     }
   }
 

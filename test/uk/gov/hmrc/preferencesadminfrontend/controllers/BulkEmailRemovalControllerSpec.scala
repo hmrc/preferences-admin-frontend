@@ -39,10 +39,14 @@ import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_e
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
-import play.api.libs.Files.TemporaryFile
+import play.api.libs.Files.{ SingletonTemporaryFileCreator, TemporaryFile }
 import play.api.libs.streams.Accumulator
 import play.api.mvc.MultipartFormData.FilePart
+import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
+
+import java.net.URL
+import java.nio.file.{ Files, Path, Paths, StandardCopyOption }
 
 class BulkEmailRemovalControllerSpec
     extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
@@ -63,7 +67,7 @@ class BulkEmailRemovalControllerSpec
   "uploadBulkEmailsAndProcess (POST /bulk-email-removal/confirmation)" should {
     def filePart: FilePart[TemporaryFile] = FilePart(
       key = "csvFile",
-      filename = "test.csv",
+      filename = "fraudEmails.csv",
       contentType = Some("text/csv"),
       ref = mock[TemporaryFile]
     )
@@ -94,19 +98,46 @@ class BulkEmailRemovalControllerSpec
     }
 
     "return 200 when file has one entry and is processed successfully" in new TestCase {
-      val formData = MultipartFormData[TemporaryFile](
-        dataParts = Map.empty,
-        files = Seq(filePart),
-        badParts = Seq.empty
+
+      val resource: URL = getClass.getResource("/csvs/fraudEmails.csv")
+      val sourcePath: Path = Paths.get(resource.toURI)
+
+      val temporaryFile: TemporaryFile = SingletonTemporaryFileCreator.create("test-upload-", ".csv")
+
+      Files.copy(
+        sourcePath,
+        temporaryFile.path,
+        StandardCopyOption.REPLACE_EXISTING
       )
 
-      val result: Future[Result] =
-        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+      val filePart: FilePart[TemporaryFile] = FilePart(
+        key = "csvFile",
+        filename = "fraudEmails.csv",
+        contentType = Some("text/csv"),
+        ref = temporaryFile
+      )
 
-      status(result) mustBe OK
-      val body: String = contentAsString(result)
+      try {
+        val formData = MultipartFormData[TemporaryFile](
+          dataParts = Map.empty,
+          files = Seq(filePart),
+          badParts = Seq.empty
+        )
 
-      body must include("Successfully opted out 1 records")
+        val result: Future[Result] =
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+
+        status(result) mustBe OK
+        val body: String = contentAsString(result)
+
+        body must include("Successfully opted out 1 records")
+      } finally {
+        val tempPath: Path = filePart.ref.path
+
+        SingletonTemporaryFileCreator.delete(filePart.ref)
+
+        Files.exists(tempPath) mustBe false
+      }
     }
   }
 
@@ -128,7 +159,9 @@ class BulkEmailRemovalControllerSpec
     val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
     implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
 
+    val service: BulkFraudEmailOptOutsService = app.injector.instanceOf[BulkFraudEmailOptOutsService]
+
     val bulkEmailRemovalController: BulkEmailRemovalController =
-      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, mcc)
+      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mcc)
   }
 }

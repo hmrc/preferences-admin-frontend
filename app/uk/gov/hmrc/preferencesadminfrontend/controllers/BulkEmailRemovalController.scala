@@ -24,7 +24,9 @@ import play.api.mvc.*
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
+import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
+import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
 
 import javax.inject.{ Inject, Singleton }
 import scala.concurrent.{ ExecutionContext, Future }
@@ -34,6 +36,7 @@ class BulkEmailRemovalController @Inject() (
   bulkEmailRemovalHomeView: bulk_email_removal_home,
   bulkEmailRemovalConfirmationView: bulk_email_removal_confirmation,
   strideAuth: StrideAuth,
+  bulkFraudEmailOptOutsService: BulkFraudEmailOptOutsService,
   val mcc: MessagesControllerComponents
 )(implicit
   appConfig: AppConfig,
@@ -41,7 +44,7 @@ class BulkEmailRemovalController @Inject() (
 ) extends FrontendController(mcc) with I18nSupport with Logging {
 
   val showPage: Action[AnyContent] = strideAuth.authorisedFromStride { implicit request => user =>
-    Future.successful(Ok(bulkEmailRemovalHomeView(uploadedFileHadNoEntries = false)))
+    Future.successful(Ok(bulkEmailRemovalHomeView()))
   }
 
   def uploadBulkEmailsAndProcess(): Action[MultipartFormData[TemporaryFile]] = Action.async(parse.multipartFormData) {
@@ -51,9 +54,14 @@ class BulkEmailRemovalController @Inject() (
         .map { filePart =>
           val path = filePart.ref.path
 
-          Future.successful(Ok(bulkEmailRemovalConfirmationView(List("test@test.com"))))
+          bulkFraudEmailOptOutsService.readBulkEmailOptOutsFromFile(path) match {
+            case Left(errorMsg) =>
+              Future.successful(Ok(bulkEmailRemovalHomeView(Some(errorMsg))))
+            case Right(emailRecords) =>
+              Future.successful(Ok(bulkEmailRemovalConfirmationView(List("test@test.com"))))
+          }
         }
-        .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(uploadedFileHadNoEntries = true))))
+        .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noEntryFound)))))
   }
 
 }
