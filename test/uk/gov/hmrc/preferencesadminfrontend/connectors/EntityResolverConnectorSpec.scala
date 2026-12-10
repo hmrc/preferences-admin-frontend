@@ -20,7 +20,7 @@ import com.github.tomakehurst.wiremock.client.WireMock
 import play.api.http.Status
 import play.api.libs.json.*
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailPayload, OptOutResult, OptedOut, PreferenceNotFound }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ConnectorBaseSpec
 
@@ -39,7 +39,7 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
     val entityId: String = Random.nextInt(1000000).toString
     val email: String = "test@test.com"
 
-    val fraudEmailPayLoad = FraudEmailPayload(nino.value, sautr.value, email)
+    val fraudEmailPayLoad = FraudEmailRecord(nino.value, sautr.value, email)
 
     implicit val hc: HeaderCarrier = HeaderCarrier()
 
@@ -452,7 +452,7 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
   }
 
   "fraudEmailOptOut" must {
-    def stubOptOut(taxIdentifier: TaxIdentifier, statusCode: Int, payLoad: FraudEmailPayload, response: String): Unit =
+    def stubOptOut(taxIdentifier: TaxIdentifier, statusCode: Int, payLoad: FraudEmailRecord, response: String): Unit =
       wireMockServer.stubFor(
         WireMock
           .post(

@@ -18,8 +18,8 @@ package uk.gov.hmrc.preferencesadminfrontend.model
 
 import play.api.libs.json.{ Json, OFormat }
 
-case class FraudEmailPayload(nino: String, sautr: String, email: String)
+case class FraudEmailRecord(nino: String, sautr: String, email: String)
 
-object FraudEmailPayload {
-  implicit val fraudEmailFormats: OFormat[FraudEmailPayload] = Json.format[FraudEmailPayload]
+object FraudEmailRecord {
+  implicit val fraudEmailRecordFormats: OFormat[FraudEmailRecord] = Json.format[FraudEmailRecord]
 }

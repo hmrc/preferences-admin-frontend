@@ -23,37 +23,36 @@ import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
-import play.api.{Application, inject}
+import play.api.{ Application, inject }
 import play.api.http.*
 import play.api.i18n.MessagesApi
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.{DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result}
+import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
 import play.api.test.CSRFTokenHelper.CSRFFRequestHeader
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
-import uk.gov.hmrc.preferencesadminfrontend.config.{AppConfig, BulkOptOutsConfig}
+import uk.gov.hmrc.preferencesadminfrontend.config.{ AppConfig, BulkOptOutsConfig }
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
-import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{bulk_email_removal_confirmation, bulk_email_removal_home}
+import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.{ExecutionContext, Future}
-import play.api.libs.Files.{SingletonTemporaryFileCreator, TemporaryFile}
+import scala.concurrent.{ ExecutionContext, Future }
+import play.api.libs.Files.{ SingletonTemporaryFileCreator, TemporaryFile }
 import play.api.libs.streams.Accumulator
 import play.api.mvc.MultipartFormData.FilePart
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
 
 import java.net.URL
-import java.nio.file.{Files, Path, Paths, StandardCopyOption}
+import java.nio.file.{ Files, Path, Paths, StandardCopyOption }
 import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.*
 import org.mockito.Mockito.*
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
-import uk.gov.hmrc.preferencesadminfrontend.model.{FraudEmailPayload, OptedOut, ProcessedBulkEmailOptOutResult}
+import uk.gov.hmrc.preferencesadminfrontend.model.OptedOut
 
 class BulkEmailRemovalControllerSpec
     extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
@@ -169,7 +168,7 @@ class BulkEmailRemovalControllerSpec
     val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
     implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
 
-    val  bulkOptOutsConfig = BulkOptOutsConfig(100, 10)
+    val bulkOptOutsConfig = BulkOptOutsConfig(100, 10)
     val service: BulkFraudEmailOptOutsService = new BulkFraudEmailOptOutsService(mockEntityResolver, bulkOptOutsConfig)
 
     val bulkEmailRemovalController: BulkEmailRemovalController =

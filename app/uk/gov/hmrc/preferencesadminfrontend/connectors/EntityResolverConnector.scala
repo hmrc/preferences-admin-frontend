@@ -28,7 +28,7 @@ import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, Ta
 import cats.syntax.either.*
 import uk.gov.hmrc.http.HttpReads.Implicits.{ readFromJson, readOptionOfNotFound, readRaw }
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailPayload, OptOutResult, OptedOut, PreferenceNotFound }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
 
 import java.net.URI
 import scala.concurrent.{ ExecutionContext, Future }
@@ -149,7 +149,7 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
   }
 
   def fraudEmailOptOut(
-    payload: FraudEmailPayload
+    payload: FraudEmailRecord
   )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[OptOutResult] = {
 
     def warnNotOptedOut(status: Int): Unit =

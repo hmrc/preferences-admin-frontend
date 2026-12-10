@@ -29,7 +29,7 @@ import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import scala.jdk.CollectionConverters.*
-import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailPayload, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ProcessedBulkEmailOptOutResult }
 
 import scala.concurrent.duration.DurationInt
 import java.nio.file.Path
@@ -42,7 +42,7 @@ class BulkFraudEmailOptOutsService @Inject() (
 
   private val expectedHeaders = Seq("nino", "utr", "email")
 
-  def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailPayload]] =
+  def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailRecord]] =
     if (Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path)) {
       Left("CSV file is missing")
 
@@ -53,7 +53,7 @@ class BulkFraudEmailOptOutsService @Inject() (
       readAndValidateCsv(path)
     }
 
-  private def readAndValidateCsv(path: Path): Either[String, Seq[FraudEmailPayload]] =
+  private def readAndValidateCsv(path: Path): Either[String, Seq[FraudEmailRecord]] =
     try {
       val reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)
 
@@ -114,7 +114,7 @@ class BulkFraudEmailOptOutsService @Inject() (
       }
     }
 
-  private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailPayload]] = {
+  private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailRecord]] = {
 
     val ninoIndex = headers.indexOf("nino")
     val utrIndex = headers.indexOf("utr")
@@ -135,7 +135,7 @@ class BulkFraudEmailOptOutsService @Inject() (
 
         if (nino.nonEmpty && sautr.nonEmpty && email.nonEmpty) {
           Right(
-            FraudEmailPayload(
+            FraudEmailRecord(
               nino = nino,
               sautr = sautr,
               email = email
@@ -158,7 +158,7 @@ class BulkFraudEmailOptOutsService @Inject() (
   }
 
   def processFraudEmailRecords(
-    emailRecords: Seq[FraudEmailPayload]
+    emailRecords: Seq[FraudEmailRecord]
   )(implicit ec: ExecutionContext, mat: Materializer, hc: HeaderCarrier): Future[List[BulkEmailOptOutResult]] =
     Source(emailRecords)
       .throttle(bulkOptOutsConfig.maxOptOutsPerSecond, 1.second)

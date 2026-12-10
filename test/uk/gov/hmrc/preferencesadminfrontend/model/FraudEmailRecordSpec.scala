@@ -20,11 +20,11 @@ import org.scalatest.matchers.must.Matchers.mustBe
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.json.*
 
-class FraudEmailPayloadSpec extends PlaySpec {
+class FraudEmailRecordSpec extends PlaySpec {
 
   "fraudEmailFormats" should {
     "read the json correctly" in new TestCase {
-      Json.parse(jsonString).as[FraudEmailPayload] mustBe fraudEmailPayload
+      Json.parse(jsonString).as[FraudEmailRecord] mustBe fraudEmailPayload
     }
 
     "write the object correctly" in new TestCase {
@@ -33,7 +33,7 @@ class FraudEmailPayloadSpec extends PlaySpec {
 
     "throw exception for invalid json" in new TestCase {
       intercept[JsResultException] {
-        Json.parse(invalidJsonString).as[FraudEmailPayload]
+        Json.parse(invalidJsonString).as[FraudEmailRecord]
       }
     }
   }
@@ -42,6 +42,6 @@ class FraudEmailPayloadSpec extends PlaySpec {
     val jsonString: String = """{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}"""
     val invalidJsonString = """{"nino":"AB112233A","saUtr":"1234567890","email":"test@test.com"}"""
 
-    val fraudEmailPayload = FraudEmailPayload("AB112233A", "1234567890", "test@test.com")
+    val fraudEmailPayload = FraudEmailRecord("AB112233A", "1234567890", "test@test.com")
   }
 }

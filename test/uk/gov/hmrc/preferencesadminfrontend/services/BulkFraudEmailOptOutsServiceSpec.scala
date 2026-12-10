@@ -20,7 +20,7 @@ import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatestplus.mockito.MockitoSugar
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailPayload, OptedOut, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, OptedOut, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
 import java.io.File
@@ -52,9 +52,9 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
 
         result shouldBe Right(
           Seq(
-            FraudEmailPayload("NA000914D", "1234567890", "john@gmail.com"),
-            FraudEmailPayload("AA992601D", "1234567891", "david@gmail.com"),
-            FraudEmailPayload("AA270801A", "1234567892", "sarah@gmail.com")
+            FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"),
+            FraudEmailRecord("AA992601D", "1234567891", "david@gmail.com"),
+            FraudEmailRecord("AA270801A", "1234567892", "sarah@gmail.com")
           )
         )
       } finally
@@ -65,7 +65,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
 
       val file = new File("non-existing-users.csv")
 
-      val result: Either[String, Seq[FraudEmailPayload]] = service.readBulkEmailOptOutsFromFile(file.toPath)
+      val result: Either[String, Seq[FraudEmailRecord]] = service.readBulkEmailOptOutsFromFile(file.toPath)
 
       result shouldBe Left("CSV file is missing")
     }
@@ -219,7 +219,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
 
       try
         service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Right(Seq(FraudEmailPayload("NA000914D", "1234567890", "john@gmail.com")))
+          Right(Seq(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com")))
       finally
         Files.deleteIfExists(path)
     }
@@ -237,7 +237,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
         service.readBulkEmailOptOutsFromFile(path) shouldBe
           Right(
             Seq(
-              FraudEmailPayload("NA000914D", "1234567890", "john@gmail.com")
+              FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com")
             )
           )
       finally
@@ -296,10 +296,10 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
     val testEmail1 = "test@test.com"
     val testEmail2 = "test1@test.com"
 
-    val emailRecord1 = FraudEmailPayload("NA000914D", "1234567890", testEmail1)
-    val emailRecord2 = FraudEmailPayload("NA000914D", "1234567891", testEmail2)
+    val emailRecord1 = FraudEmailRecord("NA000914D", "1234567890", testEmail1)
+    val emailRecord2 = FraudEmailRecord("NA000914D", "1234567891", testEmail2)
 
-    val emailRecords: Seq[FraudEmailPayload] = Seq(emailRecord1, emailRecord2)
+    val emailRecords: Seq[FraudEmailRecord] = Seq(emailRecord1, emailRecord2)
 
     implicit val system: ActorSystem = ActorSystem("BulkFraudEmailOptOutServiceSpec")
 

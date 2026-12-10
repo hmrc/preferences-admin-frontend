@@ -46,8 +46,8 @@ class BulkEmailRemovalConfirmationViewSpec extends ViewSpecBase {
     view.getElementsByTag("p").text() shouldBe "Successfully opted out 1 records"
 
   private def shouldContainCorrectStartAgainLink(implicit view: Document) = {
-    val link: Element = view.getElementById("start-again")
-    link.text() shouldBe "Start again"
+    val link: Element = view.getElementById("upload-new-csv-file")
+    link.text() shouldBe "Upload new CSV file"
     link.attribute("href").getValue shouldBe "/paperless/admin/bulk-email-removal"
   }
 
