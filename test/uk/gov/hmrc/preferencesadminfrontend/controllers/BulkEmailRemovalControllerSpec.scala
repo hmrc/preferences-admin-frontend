@@ -96,7 +96,7 @@ class BulkEmailRemovalControllerSpec
       body must include(BulkUploadErrorMessages.noCsvFileSelected)
     }
 
-    "return 200 when file has one entry and is processed successfully" in new TestCase {
+    "return 200 and opted out email when file has one entry and is processed successfully" in new TestCase {
 
       val resource: URL = getClass.getResource("/csvs/fraudEmails.csv")
       val sourcePath: Path = Paths.get(resource.toURI)
@@ -132,6 +132,51 @@ class BulkEmailRemovalControllerSpec
         val body: String = contentAsString(result)
 
         body must include("Successfully opted out 1 records")
+      } finally {
+        val tempPath: Path = filePart.ref.path
+
+        SingletonTemporaryFileCreator.delete(filePart.ref)
+
+        Files.exists(tempPath) mustBe false
+      }
+    }
+
+    "return 200 with no opted out emails when file has one entry but exception occurs while calling entity resolver" in new TestCase {
+      val resource: URL = getClass.getResource("/csvs/fraudEmails.csv")
+      val sourcePath: Path = Paths.get(resource.toURI)
+
+      val temporaryFile: TemporaryFile = SingletonTemporaryFileCreator.create("test-upload-", ".csv")
+
+      Files.copy(
+        sourcePath,
+        temporaryFile.path,
+        StandardCopyOption.REPLACE_EXISTING
+      )
+
+      val filePart: FilePart[TemporaryFile] = FilePart(
+        key = "csvFile",
+        filename = "fraudEmails.csv",
+        contentType = Some("text/csv"),
+        ref = temporaryFile
+      )
+
+      try {
+        val formData = MultipartFormData[TemporaryFile](
+          dataParts = Map.empty,
+          files = Seq(filePart),
+          badParts = Seq.empty
+        )
+
+        when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
+          .thenReturn(Future.failed(new RuntimeException("Exception occurred while calling entity resolver")))
+
+        val result: Future[Result] =
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+
+        status(result) mustBe OK
+        val body: String = contentAsString(result)
+
+        body must include("Successfully opted out 0 records")
       } finally {
         val tempPath: Path = filePart.ref.path
 
