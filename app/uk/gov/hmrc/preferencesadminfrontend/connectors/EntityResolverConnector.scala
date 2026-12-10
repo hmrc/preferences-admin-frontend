@@ -149,15 +149,17 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
   }
 
   def fraudEmailOptOut(
-    payload: FraudEmailRecord
+    fraudEmailRecord: FraudEmailRecord
   )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[OptOutResult] = {
 
     def warnNotOptedOut(status: Int): Unit =
-      logger.warn(s"Unable to manually opt-out ${payload.nino} user with email ${payload.email}. Status: $status")
+      logger.warn(
+        s"Unable to manually opt-out ${fraudEmailRecord.nino} user with email ${fraudEmailRecord.email}. Status: $status"
+      )
 
     httpClient
       .post(new URI(s"$serviceUrl/entity-resolver-admin/fraud-email-manual-opt-out").toURL)
-      .withBody(Json.toJson(payload))
+      .withBody(Json.toJson(fraudEmailRecord))
       .execute[HttpResponse]
       .flatMap { httpResponse =>
         httpResponse.status match {
@@ -178,7 +180,7 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
 
           case _ =>
             val exception = new UnexpectedOptOutResponse(
-              TaxIdentifier.ninoIdentifier(payload.nino),
+              TaxIdentifier.ninoIdentifier(fraudEmailRecord.nino),
               httpResponse.status,
               httpResponse.body
             )
