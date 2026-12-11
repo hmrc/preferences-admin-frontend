@@ -19,8 +19,10 @@ package uk.gov.hmrc.preferencesadminfrontend.utils
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
+import play.api.Application
 import play.api.test.FakeRequest
 import play.api.i18n.{ Messages, MessagesApi }
+import play.api.inject.guice.GuiceApplicationBuilder
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 
 trait ViewSpecBase extends AnyWordSpec with GuiceOneAppPerSuite with Matchers {
@@ -28,4 +30,8 @@ trait ViewSpecBase extends AnyWordSpec with GuiceOneAppPerSuite with Matchers {
   implicit val messages: Messages = messagesApi.preferred(FakeRequest())
 
   implicit lazy val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
+
+  lazy val application: Application = new GuiceApplicationBuilder()
+    .configure("metrics.enabled" -> false)
+    .build()
 }
