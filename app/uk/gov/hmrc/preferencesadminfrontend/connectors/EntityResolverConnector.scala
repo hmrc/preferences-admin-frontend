@@ -154,7 +154,7 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
 
     def warnNotOptedOut(status: Int): Unit =
       logger.warn(
-        s"Unable to manually opt-out ${fraudEmailRecord.nino} user with email ${fraudEmailRecord.email}. Status: $status"
+        s"Unable to manually opt-out the fraud email ${fraudEmailRecord.email}. Status: $status"
       )
 
     httpClient
