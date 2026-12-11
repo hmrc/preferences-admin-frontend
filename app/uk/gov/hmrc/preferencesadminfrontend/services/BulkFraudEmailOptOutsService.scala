@@ -46,9 +46,10 @@ class BulkFraudEmailOptOutsService @Inject() (
 
   def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailRecord]] =
     path match {
-      case path if Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path) => Left("CSV file is missing")
+      case path if Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path) =>
+        Left("CSV file is missing")
       case path if Files.size(path) == 0 => Left("CSV file is empty")
-      case _ => readAndValidateCsv(path)
+      case _                             => readAndValidateCsv(path)
     }
 
   private def readAndValidateCsv(path: Path): Either[String, Seq[FraudEmailRecord]] =
@@ -94,20 +95,18 @@ class BulkFraudEmailOptOutsService @Inject() (
     }
 
   private def validateHeaders(actualHeaders: Seq[String]): Either[String, Unit] =
-    {
-      actualHeaders match {
-        case headers if headers.isEmpty => Left("CSV headers are missing")
-        case headers if (actualHeaders.distinct.size != actualHeaders.size) => Left("CSV contains duplicate headers")
-        case headers =>
-          val missingHeaders = expectedHeaders.diff(actualHeaders)
+    actualHeaders match {
+      case headers if headers.isEmpty                                   => Left("CSV headers are missing")
+      case headers if actualHeaders.distinct.size != actualHeaders.size => Left("CSV contains duplicate headers")
+      case headers =>
+        val missingHeaders = expectedHeaders.diff(actualHeaders)
 
-          if (missingHeaders.nonEmpty) {
-            Left(
-              s"Required headers missing: ${missingHeaders.mkString(commaWithSpace)}"
-            )
-          } else {
-            Right(())
-          }
+        if (missingHeaders.nonEmpty) {
+          Left(
+            s"Required headers missing: ${missingHeaders.mkString(commaWithSpace)}"
+          )
+        } else {
+          Right(())
         }
     }
 
