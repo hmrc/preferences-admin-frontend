@@ -41,16 +41,14 @@ class BulkFraudEmailOptOutsService @Inject() (
 ) extends Logging {
 
   private val expectedHeaders = Seq("nino", "utr", "email")
+  private val commaWithSpace = ", "
+  private val emptyString = ""
 
   def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailRecord]] =
-    if (Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path)) {
-      Left("CSV file is missing")
-
-    } else if (Files.size(path) == 0) {
-      Left("CSV file is empty")
-
-    } else {
-      readAndValidateCsv(path)
+    path match {
+      case path if Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path) => Left("CSV file is missing")
+      case path if Files.size(path) == 0 => Left("CSV file is empty")
+      case _ => readAndValidateCsv(path)
     }
 
   private def readAndValidateCsv(path: Path): Either[String, Seq[FraudEmailRecord]] =
@@ -71,7 +69,7 @@ class BulkFraudEmailOptOutsService @Inject() (
 
           val actualHeaders =
             parser.getHeaderNames.asScala
-              .map(_.replace("\uFEFF", "").trim.toLowerCase)
+              .map(_.replace("\uFEFF", emptyString).trim.toLowerCase)
               .toSeq
 
           validateHeaders(actualHeaders).flatMap { _ =>
@@ -96,22 +94,21 @@ class BulkFraudEmailOptOutsService @Inject() (
     }
 
   private def validateHeaders(actualHeaders: Seq[String]): Either[String, Unit] =
-    if (actualHeaders.isEmpty) {
-      Left("CSV headers are missing")
+    {
+      actualHeaders match {
+        case headers if headers.isEmpty => Left("CSV headers are missing")
+        case headers if (actualHeaders.distinct.size != actualHeaders.size) => Left("CSV contains duplicate headers")
+        case headers =>
+          val missingHeaders = expectedHeaders.diff(actualHeaders)
 
-    } else if (actualHeaders.distinct.size != actualHeaders.size) {
-      Left("CSV contains duplicate headers")
-
-    } else {
-      val missingHeaders = expectedHeaders.diff(actualHeaders)
-
-      if (missingHeaders.nonEmpty) {
-        Left(
-          s"Required headers missing: ${missingHeaders.mkString(", ")}"
-        )
-      } else {
-        Right(())
-      }
+          if (missingHeaders.nonEmpty) {
+            Left(
+              s"Required headers missing: ${missingHeaders.mkString(commaWithSpace)}"
+            )
+          } else {
+            Right(())
+          }
+        }
     }
 
   private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailRecord]] = {
