@@ -23,3 +23,5 @@ case class FraudEmailRecord(nino: String, sautr: String, email: String)
 object FraudEmailRecord {
   implicit val fraudEmailRecordFormats: OFormat[FraudEmailRecord] = Json.format[FraudEmailRecord]
 }
+
+case class ParsedFraudEmailRecordsResult(emailRecords: List[FraudEmailRecord], errors: List[String])

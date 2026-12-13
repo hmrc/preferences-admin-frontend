@@ -188,6 +188,9 @@ class BulkEmailRemovalControllerSpec
   }
 
   trait TestCase {
+    private val maxEntries = 100
+    private val maxOptOutsPerSec = 10
+
     val mockEntityResolver: EntityResolverConnector = mock[EntityResolverConnector]
 
     implicit lazy val app: Application =
@@ -213,7 +216,7 @@ class BulkEmailRemovalControllerSpec
     val mcc: MessagesControllerComponents = stubMessagesControllerComponents()
     implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
 
-    val bulkOptOutsConfig = BulkOptOutsConfig(100, 10)
+    val bulkOptOutsConfig = BulkOptOutsConfig(maxEntries, maxOptOutsPerSec)
     val service: BulkFraudEmailOptOutsService = new BulkFraudEmailOptOutsService(mockEntityResolver, bulkOptOutsConfig)
 
     val bulkEmailRemovalController: BulkEmailRemovalController =

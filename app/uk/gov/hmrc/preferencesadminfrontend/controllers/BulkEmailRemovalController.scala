@@ -19,12 +19,15 @@ package uk.gov.hmrc.preferencesadminfrontend.controllers
 import org.apache.pekko.actor.ActorSystem
 import play.api.Logging
 import play.api.i18n.I18nSupport
-import play.api.libs.Files
+//import play.api.libs.Files
 import play.api.libs.Files.TemporaryFile
+
+import java.nio.file.Files
 import play.api.mvc.*
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
+import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, semiColonWithSpace }
 import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
@@ -57,21 +60,32 @@ class BulkEmailRemovalController @Inject() (
         .map { filePart =>
           val path = filePart.ref.path
 
-          bulkFraudEmailOptOutsService.readBulkEmailOptOutsFromFile(path) match {
-            case Left(errorMsg) =>
-              Future.successful(Ok(bulkEmailRemovalHomeView(Some(errorMsg))))
+          if (!Files.exists(path)) {
+            Future.successful(Ok(bulkEmailRemovalHomeView(Some("CSV file is not found"))))
+          } else {
+            bulkFraudEmailOptOutsService.readBulkEmailOptOutsFromFile(path).flatMap { parsedEmailRecords =>
+              val (headerErrors, rowErrors) = parsedEmailRecords.errors.partition(_.startsWith("header:"))
 
-            case Right(emailRecords) =>
-              val emptyString = ""
+              if (headerErrors.nonEmpty) {
+                Future.successful(
+                  Ok(
+                    bulkEmailRemovalHomeView(
+                      Some(headerErrors.map(_.replace("header:", emptyString)).mkString(semiColonWithSpace))
+                    )
+                  )
+                )
+              } else {
+                bulkFraudEmailOptOutsService.processFraudEmailRecords(parsedEmailRecords.emailRecords).map {
+                  bulkOptOut =>
+                    val optOutEmails: List[String] = bulkOptOut.collect {
+                      case ProcessedBulkEmailOptOutResult(email, OptedOut) => email
+                      case _                                               => emptyString
+                    }
 
-              bulkFraudEmailOptOutsService.processFraudEmailRecords(emailRecords).map { bulkOptOut =>
-                val optOutEmails: List[String] = bulkOptOut.collect {
-                  case ProcessedBulkEmailOptOutResult(email, OptedOut) => email
-                  case _                                               => emptyString
+                    Ok(bulkEmailRemovalConfirmationView(optOutEmails.filter(_.nonEmpty)))
                 }
-
-                Ok(bulkEmailRemovalConfirmationView(optOutEmails.filter(_.nonEmpty)))
               }
+            }
           }
         }
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))

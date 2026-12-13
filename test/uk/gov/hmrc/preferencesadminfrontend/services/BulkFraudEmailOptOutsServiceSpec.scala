@@ -18,230 +18,242 @@ package uk.gov.hmrc.preferencesadminfrontend.services
 
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
+import org.mockito.Mockito.when
+import org.scalatest.BeforeAndAfterAll
+import org.scalatest.concurrent.ScalaFutures
+import org.scalatest.time.{ Millis, Seconds, Span }
 import org.scalatestplus.mockito.MockitoSugar
-import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, OptedOut, ProcessedBulkEmailOptOutResult }
-import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
-
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.nio.file.{ Files, Path }
-import scala.concurrent.{ ExecutionContextExecutor, Future }
 import play.api.test.Helpers.*
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
-import org.mockito.Mockito.when
+import uk.gov.hmrc.preferencesadminfrontend.model.*
+import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
-class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
+import java.nio.charset.StandardCharsets
+import java.nio.file.{ Files, Path, Paths }
+import scala.concurrent.{ ExecutionContextExecutor, Future }
+
+class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar with ScalaFutures with BeforeAndAfterAll {
+
+  implicit val system: ActorSystem = ActorSystem("BulkFraudEmailOptOutServiceSpec")
+  implicit val mat: Materializer = Materializer(system)
+  implicit val executionContext: ExecutionContextExecutor = mat.executionContext
+  implicit val hc: HeaderCarrier = HeaderCarrier()
 
   "readBulkEmailOptOutsFromFile" should {
 
-    "read a valid CSV file with headers" in new TestCase {
+    "parse valid rows when headers are in the order nino,utr,email" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |NA000914D,1234567890,john@gmail.com
+                                                          |AA992601D,1234567891,david@gmail.com
+                                                          |AA270801A,1234567892,sarah@gmail.com
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr,email
-          |NA000914D,1234567890,john@gmail.com
-          |AA992601D,1234567891,david@gmail.com
-          |AA270801A,1234567892,sarah@gmail.com
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try {
-        val result = service.readBulkEmailOptOutsFromFile(path)
-
-        result shouldBe Right(
-          Seq(
-            FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"),
-            FraudEmailRecord("AA992601D", "1234567891", "david@gmail.com"),
-            FraudEmailRecord("AA270801A", "1234567892", "sarah@gmail.com")
-          )
-        )
-      } finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe empty
+      result.emailRecords shouldBe List(
+        FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"),
+        FraudEmailRecord("AA992601D", "1234567891", "david@gmail.com"),
+        FraudEmailRecord("AA270801A", "1234567892", "sarah@gmail.com")
+      )
     }
 
-    "return an error when CSV file is missing" in new TestCase {
+    "parse valid rows irrespective of header order" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""email,utr,nino
+                                                          |john@gmail.com,1234567890,NA000914D
+                                                          |""".stripMargin)
 
-      val file = new File("non-existing-users.csv")
-
-      val result: Either[String, Seq[FraudEmailRecord]] = service.readBulkEmailOptOutsFromFile(file.toPath)
-
-      result shouldBe Left("CSV file is missing")
+      result.errors shouldBe empty
+      result.emailRecords shouldBe List(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"))
     }
 
-    "return an error when CSV file is empty" in new TestCase {
+    "match headers case-insensitively and in surrounding whitespace" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse(""" Nino , UTR,Email
+                                                          |NA000914D,1234567890,john@gmail.com
+                                                          |""".stripMargin)
 
-      val path: Path = createCsvFile("")
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("CSV file is empty")
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe empty
+      result.emailRecords shouldBe List(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"))
     }
 
-    "return an error when CSV headers are missing" in new TestCase {
-      val csvContent: String =
-        """NA000914D,1234567890,john@gmail.com
-          |AA992601D,1234567891,david@gmail.com
-          |""".stripMargin
+    "strip a UTF-8 BOM from the first header" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("\uFEFFnino,utr,email\nNA000914D,1234567890,john@gmail.com\n")
 
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left(
-            "Required headers missing: nino, utr, email"
-          )
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe empty
+      result.emailRecords shouldBe List(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"))
     }
 
-    "return an error when required headers are missing" in new TestCase {
+    "in extra columns" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""id,nino,phone,utr,email
+                                                          |1,NA000914D,555-0100,1234567890,john@gmail.com
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr
-          |NA000914D,1234567890
-          |AA992601D,1234567891
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("Required headers missing: email")
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe empty
+      result.emailRecords shouldBe List(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"))
     }
 
-    "return an error when duplicate headers exist" in new TestCase {
+    "trim whitespace around values" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |  NA000914D , 1234567890 ,  john@gmail.com
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr,email,email
-          |NA000914D,1234567890,john@gmail.com,another@gmail.com
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("CSV contains duplicate headers")
-      finally
-        Files.deleteIfExists(path)
+      result.emailRecords shouldBe List(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com"))
     }
 
-    "return an error when CSV contains headers but no data" in new TestCase {
+    "skip blank lines" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("nino,utr,email\n\nNA000914D,1234567890,john@gmail.com\n\n")
 
-      val csvContent: String = "nino,utr,email\n"
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("CSV contains headers but no data")
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe empty
+      result.emailRecords.map(_.nino) shouldBe List("NA000914D")
     }
 
-    "return an error when nino is missing" in new TestCase {
+    "return no people and no errors for a header-only file" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("nino,utr,email\n")
 
-      val csvContent: String =
-        """nino,utr,email
-          |,1234567890,john@gmail.com
-          |""".stripMargin
+      result.emailRecords shouldBe empty
+      result.errors shouldBe empty
+    }
+  }
 
-      val path: Path = createCsvFile(csvContent)
+  "row validation by readBulkEmailOptOutsFromFile" should {
 
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("nino or utr or email is missing at row 2")
-      finally
-        Files.deleteIfExists(path)
+    "report an empty nino with the field nino first" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |,1234567890,john@gmail.com
+                                                          |""".stripMargin)
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("nino: value is empty (line 2)")
     }
 
-    "return an error when email is missing" in new TestCase {
+    "report an empty utr" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |NA000914D,,john@gmail.com
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr,email
-          |NA000914D,1234567890,
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("nino or utr or email is missing at row 2")
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe List("utr: value is empty (line 2)")
     }
 
-    "return an error when a record has fewer columns" in new TestCase {
+    "treat whitespace-only values as empty" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |   ,1234567890,john@gmail.com
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr,email
-          |NA000914D,1234567890
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("Invalid number of columns at row 2")
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe List("nino: value is empty (line 2)")
     }
 
-    "return an error when a record has more columns" in new TestCase {
+    "report an invalid email" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |NA000914D,1234567890,not-an-email
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr,email
-          |NA000914D,1234567890,john@gmail.com,extra
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Left("Invalid number of columns at row 2")
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe List("email: invalid email 'not-an-email' (line 2)")
     }
 
-    "accept headers with different casing and surrounding spaces" in new TestCase {
+    "report an empty email as empty, not invalid" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |NA000914D,1234567890,
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """NINO, Utr , EMAIL
-          |NA000914D,1234567890,john@gmail.com
-          |""".stripMargin
-
-      val path: Path = createCsvFile(csvContent)
-
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Right(Seq(FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com")))
-      finally
-        Files.deleteIfExists(path)
+      result.errors shouldBe List("email: value is empty (line 2)")
     }
 
-    "accept quoted values containing commas" in new TestCase {
+    "combine all problems of one row into a single error string" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |,,not-an-email
+                                                          |""".stripMargin)
 
-      val csvContent: String =
-        """nino,utr,email
-          |NA000914D,1234567890,john@gmail.com
-          |""".stripMargin
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List(
+        "nino: value is empty; utr: value is empty; email: invalid email 'not-an-email' (line 2)"
+      )
+    }
 
-      val path: Path = createCsvFile(csvContent)
+    "report a missing column when a row is too short" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |NA000914D,1234567890
+                                                          |""".stripMargin)
 
-      try
-        service.readBulkEmailOptOutsFromFile(path) shouldBe
-          Right(
-            Seq(
-              FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com")
-            )
-          )
-      finally
-        Files.deleteIfExists(path)
+      result.emailRecords shouldBe empty
+      result.errors should have size 1
+      result.errors.head should startWith("email: column is missing")
+      result.errors.head should endWith("(line 2)")
+    }
+
+    "keep valid rows and report the invalid ones with correct line numbers" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |NA000914D,1234567890,john@gmail.com
+                                                          |,,not-an-email
+                                                          |AA992601D,,david@gmail.com
+                                                          |""".stripMargin)
+
+      result.emailRecords shouldBe List(
+        FraudEmailRecord("NA000914D", "1234567890", "john@gmail.com")
+      )
+
+      result.errors shouldBe List(
+        "nino: value is empty; utr: value is empty; email: invalid email 'not-an-email' (line 3)",
+        "utr: value is empty (line 4)"
+      )
+    }
+
+    "do not produce any errors if it has only blank lines" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
+                                                          |,,
+                                                          |,,
+                                                          |""".stripMargin)
+
+      result.errors should have size 0
+      result.emailRecords should have size 0
+    }
+  }
+
+  "header validation by readBulkEmailOptOutsFromFile" should {
+
+    "report missing header columns" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr
+                                                          |NA000914D,1234567890
+                                                          |""".stripMargin)
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("header: missing columns: email (found: nino, utr)")
+    }
+
+    "report duplicate header columns" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,nino,utr,email
+                                                          |NA000914D,NA000914D,1234567890,john@gmail.com
+                                                          |""".stripMargin)
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("header: duplicate columns: nino")
+    }
+
+    "report an empty file" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("")
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("header: file is empty, no header row")
+    }
+
+    "not process any data rows when the header is invalid" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr
+                                                          |,
+                                                          |,
+                                                          |""".stripMargin)
+
+      result.errors should have size 1
+      result.errors.head should startWith("header:")
+    }
+  }
+
+  "readBulkEmailOptOutsFromFile I/O" should {
+
+    "fail the Future" when {
+      "the file does not exist" in new TestCase {
+        val missing: Path = Paths.get("this-file-does-not-exist.csv")
+
+        service.readBulkEmailOptOutsFromFile(missing).failed.futureValue
+      }
     }
   }
 
@@ -289,6 +301,18 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
     }
   }
 
+  override implicit val patienceConfig: PatienceConfig = {
+    val timeOutInSeconds = 10
+    val timeIntervalInMilliSeconds = 10
+
+    PatienceConfig(timeout = Span(timeOutInSeconds, Seconds), interval = Span(timeIntervalInMilliSeconds, Millis))
+  }
+
+  override protected def afterAll(): Unit = {
+    system.terminate()
+    super.afterAll()
+  }
+
   trait TestCase {
     val maxUploadEntries = 100
     val maxOptOutsPerSecond = 10
@@ -301,12 +325,6 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
 
     val emailRecords: Seq[FraudEmailRecord] = Seq(emailRecord1, emailRecord2)
 
-    implicit val system: ActorSystem = ActorSystem("BulkFraudEmailOptOutServiceSpec")
-
-    implicit val mat: Materializer = Materializer(system)
-    implicit val executionContext: ExecutionContextExecutor = mat.executionContext
-    implicit val hc: HeaderCarrier = HeaderCarrier()
-
     val mockEntityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]
 
     val service: BulkFraudEmailOptOutsService =
@@ -316,12 +334,18 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar {
       )
 
     def createCsvFile(content: String): Path = {
-      val file = Files.createTempFile("emails", ".csv")
+      val path = Files.createTempFile("emails", ".csv")
 
       Files.write(
-        file,
+        path,
         content.getBytes(StandardCharsets.UTF_8)
       )
+
+      path.toFile.deleteOnExit()
+      path
     }
+
+    def parse(content: String): ParsedFraudEmailRecordsResult =
+      service.readBulkEmailOptOutsFromFile(createCsvFile(content)).futureValue
   }
 }

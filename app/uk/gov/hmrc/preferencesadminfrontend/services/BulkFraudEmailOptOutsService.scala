@@ -19,137 +19,102 @@ package uk.gov.hmrc.preferencesadminfrontend.services
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 
 import javax.inject.Inject
-import org.apache.commons.csv.*
-import org.apache.pekko.stream.Materializer
-import org.apache.pekko.stream.scaladsl.{ Sink, Source }
-import play.api.Logging
-import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
+import org.apache.pekko.stream.scaladsl.Source
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import scala.jdk.CollectionConverters.*
-import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ProcessedBulkEmailOptOutResult }
+import java.nio.file.Path
+import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.stream.connectors.csv.scaladsl.CsvParsing
+import org.apache.pekko.stream.scaladsl.{ FileIO, Flow, Sink }
+import org.apache.pekko.util.ByteString
+import play.api.Logging
+import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
+import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
+import org.apache.pekko.stream.Materializer
+import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.preferencesadminfrontend.*
 
 import scala.concurrent.duration.DurationInt
-import java.nio.file.Path
 import scala.concurrent.{ ExecutionContext, Future }
 
 class BulkFraudEmailOptOutsService @Inject() (
   entityResolverConnector: EntityResolverConnector,
   bulkOptOutsConfig: BulkOptOutsConfig
 ) extends Logging {
+  private val requiredHeaders = Seq("nino", "utr", "email")
+  private val emailRegex = """^([a-zA-Z0-9.!#$%&’'*+/=?^_`{|}~-]+)@([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)$""".r
 
-  private val expectedHeaders = Seq("nino", "utr", "email")
-  private val commaWithSpace = ", "
-  private val emptyString = ""
+  def readBulkEmailOptOutsFromFile(path: Path)(implicit system: ActorSystem): Future[ParsedFraudEmailRecordsResult] = {
+    import system.dispatcher
+    FileIO
+      .fromPath(path)
+      .via(CsvParsing.lineScanner())
+      .via(parseRows)
+      .runWith(Sink.fold(ParsedFraudEmailRecordsResult(Nil, Nil)) {
+        case (acc, Right(emailRec)) => acc.copy(emailRecords = emailRec :: acc.emailRecords)
+        case (acc, Left(e))         => acc.copy(errors = e :: acc.errors)
+      })
+      .map(r => ParsedFraudEmailRecordsResult(r.emailRecords.reverse, r.errors.reverse))
+  }
 
-  def readBulkEmailOptOutsFromFile(path: Path): Either[String, Seq[FraudEmailRecord]] =
-    path match {
-      case path if Option(path).isEmpty || !Files.exists(path) || !Files.isRegularFile(path) =>
-        Left("CSV file is missing")
-      case path if Files.size(path) == 0 => Left("CSV file is empty")
-      case _                             => readAndValidateCsv(path)
-    }
+  private val parseRows: Flow[List[ByteString], Either[String, FraudEmailRecord], _] =
+    Flow[List[ByteString]].flatMapPrefix(1) {
+      case Seq(headerRow) =>
+        val headers = headerRow.map(_.utf8String.replace("\uFEFF", emptyString).trim.toLowerCase)
 
-  private def readAndValidateCsv(path: Path): Either[String, Seq[FraudEmailRecord]] =
-    try {
-      val reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)
+        val duplicates = headers.groupBy(identity).collect { case (h, occ) if occ.size > 1 => h }
+        val missing = requiredHeaders.filterNot(headers.contains)
 
-      try {
-
-        val parser = CSVFormat.DEFAULT
-          .builder()
-          .setHeader()
-          .setSkipHeaderRecord(true)
-          .setTrim(true)
-          .get()
-          .parse(reader)
-
-        try {
-
-          val actualHeaders =
-            parser.getHeaderNames.asScala
-              .map(_.replace("\uFEFF", emptyString).trim.toLowerCase)
-              .toSeq
-
-          validateHeaders(actualHeaders).flatMap { _ =>
-            val records = parser.getRecords.asScala.toSeq
-
-            if (records.isEmpty) {
-              Left("CSV contains headers but no data")
-            } else {
-              validateRecords(records, actualHeaders)
-            }
-          }
-
-        } finally
-          parser.close()
-
-      } finally
-        reader.close()
-
-    } catch {
-      case ex: Exception =>
-        Left(s"Unable to read CSV: ${ex.getMessage}")
-    }
-
-  private def validateHeaders(actualHeaders: Seq[String]): Either[String, Unit] =
-    actualHeaders match {
-      case headers if headers.isEmpty                                   => Left("CSV headers are missing")
-      case headers if actualHeaders.distinct.size != actualHeaders.size => Left("CSV contains duplicate headers")
-      case headers =>
-        val missingHeaders = expectedHeaders.diff(actualHeaders)
-
-        if (missingHeaders.nonEmpty) {
-          Left(
-            s"Required headers missing: ${missingHeaders.mkString(commaWithSpace)}"
+        if (duplicates.nonEmpty) {
+          headerError(s"header: duplicate columns: ${duplicates.mkString(commaWithSpace)}")
+        } else if (missing.nonEmpty) {
+          headerError(
+            s"header: missing columns: ${missing.mkString(commaWithSpace)} (found: ${headers.mkString(commaWithSpace)})"
           )
         } else {
-          Right(())
+          val index: Map[String, Int] = headers.zipWithIndex.toMap
+          Flow[List[ByteString]]
+            .filterNot(row => row.forall(_.isEmpty))
+            .zipWithIndex
+            .map { case (row, i) => toFraudEmailRecords(i + 2, row, index) }
         }
+
+      case _ =>
+        headerError("header: file is empty, no header row")
     }
 
-  private def validateRecords(records: Seq[CSVRecord], headers: Seq[String]): Either[String, Seq[FraudEmailRecord]] = {
+  // Emits an error, cancels upstream (so the file stops being read) and completes
+  private def headerError(msg: String): Flow[List[ByteString], Either[String, FraudEmailRecord], _] =
+    Flow.fromSinkAndSource(
+      Sink.cancelled[List[ByteString]],
+      Source.single[Either[String, FraudEmailRecord]](Left(msg))
+    )
 
-    val ninoIndex = headers.indexOf("nino")
-    val utrIndex = headers.indexOf("utr")
-    val emailIndex = headers.indexOf("email")
+  private def toFraudEmailRecords(
+    line: Long,
+    row: List[ByteString],
+    index: Map[String, Int]
+  ): Either[String, FraudEmailRecord] = {
+    val cells = row.map(_.utf8String.trim)
 
-    val validatedUsers = records.zipWithIndex.map { case (record, index) =>
-      val rowNumber = index + 2
-
-      if (record.size() != headers.size) {
-        Left(
-          s"Invalid number of columns at row $rowNumber"
-        )
-      } else {
-
-        val nino = record.get(ninoIndex).trim
-        val sautr = record.get(utrIndex).trim
-        val email = record.get(emailIndex).trim
-
-        if (nino.nonEmpty && sautr.nonEmpty && email.nonEmpty) {
-          Right(
-            FraudEmailRecord(
-              nino = nino,
-              sautr = sautr,
-              email = email
-            )
-          )
-        } else {
-          Left(
-            s"nino or utr or email is missing at row $rowNumber"
-          )
-        }
+    def field(col: String): Either[String, String] =
+      cells.lift(index(col)) match {
+        case None =>
+          Left(s"$col: column is missing (row has ${cells.size} columns)")
+        case Some(v) if v.isEmpty =>
+          Left(s"$col: value is empty")
+        case Some(v) if col == "email" && !emailRegex.matches(v) =>
+          Left(s"email: invalid email '$v'")
+        case Some(v) =>
+          Right(v)
       }
-    }
 
-    validatedUsers.collectFirst { case Left(error) =>
-      error
-    } match {
-      case Some(error) => Left(error)
-      case None        => Right(validatedUsers.collect { case Right(fraudEmailPayload) => fraudEmailPayload })
+    (field("nino"), field("utr"), field("email")) match {
+      case (Right(nino), Right(utr), Right(email)) =>
+        Right(FraudEmailRecord(nino, utr, email))
+
+      case (nino, utr, email) =>
+        val problems = List(nino, utr, email).collect { case Left(msg) => msg }
+        Left(s"${problems.mkString(semiColonWithSpace)} (line $line)")
     }
   }
 

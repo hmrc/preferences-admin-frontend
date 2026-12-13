@@ -10,7 +10,8 @@ object AppDependencies {
     "uk.gov.hmrc"       %% "domain-play-30"             % hmrcDomainVersion,
     "uk.gov.hmrc"       %% "play-frontend-hmrc-play-30" % "13.16.0",
     "org.typelevel"     %% "cats-core"                  % "2.13.0",
-    "org.apache.commons" % "commons-csv"                % "1.14.1"
+    "org.apache.commons" % "commons-csv"                % "1.14.1",
+    "org.apache.pekko"  %% "pekko-connectors-csv"       % "1.0.2"
   )
 
   val test: Seq[ModuleID] = Seq(
