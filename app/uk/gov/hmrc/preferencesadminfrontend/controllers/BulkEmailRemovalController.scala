@@ -27,7 +27,7 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, semiColonWithSpace }
-import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
@@ -74,15 +74,7 @@ class BulkEmailRemovalController @Inject() (
                   )
                 )
               } else {
-                bulkFraudEmailOptOutsService.processFraudEmailRecords(parsedEmailRecords.emailRecords).map {
-                  bulkOptOut =>
-                    val optOutEmails: List[String] = bulkOptOut.collect {
-                      case ProcessedBulkEmailOptOutResult(email, OptedOut) => email
-                      case _                                               => emptyString
-                    }
-
-                    Ok(bulkEmailRemovalConfirmationView(optOutEmails.filter(_.nonEmpty)))
-                }
+                sendEmailRecordsForProcessing(parsedEmailRecords)
               }
             }
           }
@@ -90,4 +82,15 @@ class BulkEmailRemovalController @Inject() (
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
   }
 
+  private def sendEmailRecordsForProcessing(
+    parsedEmailRecords: ParsedFraudEmailRecordsResult
+  )(implicit request: Request[_]) =
+    bulkFraudEmailOptOutsService.processFraudEmailRecords(parsedEmailRecords.emailRecords).map { bulkOptOut =>
+      val optOutEmails: List[String] = bulkOptOut.collect {
+        case ProcessedBulkEmailOptOutResult(email, OptedOut) => email
+        case _                                               => emptyString
+      }
+
+      Ok(bulkEmailRemovalConfirmationView(optOutEmails.filter(_.nonEmpty)))
+    }
 }
