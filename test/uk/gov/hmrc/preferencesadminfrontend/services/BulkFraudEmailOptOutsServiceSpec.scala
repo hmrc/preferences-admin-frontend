@@ -43,6 +43,14 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
 
   "readBulkEmailOptOutsFromFile" should {
 
+    "fail the Future" when {
+      "the file does not exist" in new TestCase {
+        val missing: Path = Paths.get("this-file-does-not-exist.csv")
+
+        service.readBulkEmailOptOutsFromFile(missing).failed.futureValue
+      }
+    }
+
     "parse valid rows when headers are in the order nino,utr,email" in new TestCase {
       val result: ParsedFraudEmailRecordsResult = parse("""nino,utr,email
                                                           |NA000914D,1234567890,john@gmail.com
@@ -112,6 +120,44 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
 
       result.emailRecords shouldBe empty
       result.errors shouldBe empty
+    }
+  }
+
+  "header validation by readBulkEmailOptOutsFromFile" should {
+
+    "report missing header columns" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr
+                                                          |NA000914D,1234567890
+                                                          |""".stripMargin)
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("header: missing columns: email (found: nino, utr)")
+    }
+
+    "report duplicate header columns" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,nino,utr,email
+                                                          |NA000914D,NA000914D,1234567890,john@gmail.com
+                                                          |""".stripMargin)
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("header: duplicate columns: nino")
+    }
+
+    "report an empty file" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("")
+
+      result.emailRecords shouldBe empty
+      result.errors shouldBe List("header: file is empty, no header row")
+    }
+
+    "not process any data rows when the header is invalid" in new TestCase {
+      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr
+                                                          |,
+                                                          |,
+                                                          |""".stripMargin)
+
+      result.errors should have size 1
+      result.errors.head should startWith("header:")
     }
   }
 
@@ -205,55 +251,6 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
 
       result.errors should have size 0
       result.emailRecords should have size 0
-    }
-  }
-
-  "header validation by readBulkEmailOptOutsFromFile" should {
-
-    "report missing header columns" in new TestCase {
-      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr
-                                                          |NA000914D,1234567890
-                                                          |""".stripMargin)
-
-      result.emailRecords shouldBe empty
-      result.errors shouldBe List("header: missing columns: email (found: nino, utr)")
-    }
-
-    "report duplicate header columns" in new TestCase {
-      val result: ParsedFraudEmailRecordsResult = parse("""nino,nino,utr,email
-                                                          |NA000914D,NA000914D,1234567890,john@gmail.com
-                                                          |""".stripMargin)
-
-      result.emailRecords shouldBe empty
-      result.errors shouldBe List("header: duplicate columns: nino")
-    }
-
-    "report an empty file" in new TestCase {
-      val result: ParsedFraudEmailRecordsResult = parse("")
-
-      result.emailRecords shouldBe empty
-      result.errors shouldBe List("header: file is empty, no header row")
-    }
-
-    "not process any data rows when the header is invalid" in new TestCase {
-      val result: ParsedFraudEmailRecordsResult = parse("""nino,utr
-                                                          |,
-                                                          |,
-                                                          |""".stripMargin)
-
-      result.errors should have size 1
-      result.errors.head should startWith("header:")
-    }
-  }
-
-  "readBulkEmailOptOutsFromFile I/O" should {
-
-    "fail the Future" when {
-      "the file does not exist" in new TestCase {
-        val missing: Path = Paths.get("this-file-does-not-exist.csv")
-
-        service.readBulkEmailOptOutsFromFile(missing).failed.futureValue
-      }
     }
   }
 

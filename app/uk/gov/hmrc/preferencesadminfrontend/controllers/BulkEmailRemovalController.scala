@@ -74,7 +74,7 @@ class BulkEmailRemovalController @Inject() (
                   )
                 )
               } else {
-                sendEmailRecordsForProcessing(parsedEmailRecords)
+                processFraudEmailRecords(parsedEmailRecords)
               }
             }
           }
@@ -82,7 +82,7 @@ class BulkEmailRemovalController @Inject() (
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
   }
 
-  private def sendEmailRecordsForProcessing(
+  private def processFraudEmailRecords(
     parsedEmailRecords: ParsedFraudEmailRecordsResult
   )(implicit request: Request[_]) =
     bulkFraudEmailOptOutsService.processFraudEmailRecords(parsedEmailRecords.emailRecords).map { bulkOptOut =>
