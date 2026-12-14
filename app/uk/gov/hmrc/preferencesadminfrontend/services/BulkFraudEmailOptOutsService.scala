@@ -75,7 +75,7 @@ class BulkFraudEmailOptOutsService @Inject() (
           Flow[List[ByteString]]
             .filterNot(row => row.forall(_.isEmpty))
             .zipWithIndex
-            .map { case (row, i) => toFraudEmailRecords(i + 2, row, index) }
+            .map { case (row, i) => populateFraudEmailRecords(i + 2, row, index) }
         }
 
       case _ =>
@@ -89,7 +89,7 @@ class BulkFraudEmailOptOutsService @Inject() (
       Source.single[Either[String, FraudEmailRecord]](Left(msg))
     )
 
-  private def toFraudEmailRecords(
+  private def populateFraudEmailRecords(
     line: Long,
     row: List[ByteString],
     index: Map[String, Int]
@@ -113,8 +113,8 @@ class BulkFraudEmailOptOutsService @Inject() (
         Right(FraudEmailRecord(nino, utr, email))
 
       case (nino, utr, email) =>
-        val problems = List(nino, utr, email).collect { case Left(msg) => msg }
-        Left(s"${problems.mkString(semiColonWithSpace)} (line $line)")
+        val errors = List(nino, utr, email).collect { case Left(msg) => msg }
+        Left(s"${errors.mkString(semiColonWithSpace)} (line $line)")
     }
   }
 
