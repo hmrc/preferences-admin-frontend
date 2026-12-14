@@ -42,7 +42,7 @@ class InsufficientRolesControllerSpec extends PlaySpec with GuiceOneAppPerSuite 
   implicit val appConfig: AppConfig = app.injector.instanceOf[AppConfig]
   val insufficientRolesController: InsufficientRolesController = new InsufficientRolesController(mcc, view)
 
-  "GET /emailRemoval" should {
+  "GET /bulk-email-removal" should {
     "return 200" in {
       val result = insufficientRolesController.get()(FakeRequest("GET", "/insufficient-roles").withCSRFToken)
       status(result) mustBe Status.OK

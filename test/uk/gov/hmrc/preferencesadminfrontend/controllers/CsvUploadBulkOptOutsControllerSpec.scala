@@ -35,8 +35,8 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import play.api.{ Application, inject }
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.connectors.{ AlreadyOptedOut, OptedOut, PreferenceNotFound }
 import uk.gov.hmrc.preferencesadminfrontend.controllers.model.User
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkOptOutResult, FailedCallBulkOptOutResult, InvalidNinoBulkOptOutResult, OptedOut, PreferenceNotFound, ProcessedBulkOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.*
 import uk.gov.hmrc.preferencesadminfrontend.services.model.csv.UploadedBulKOptOutNinos
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase

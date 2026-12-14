@@ -28,6 +28,7 @@ import uk.gov.hmrc.play.audit.http.connector.AuditResult
 import uk.gov.hmrc.play.audit.model.DataEvent
 import uk.gov.hmrc.preferencesadminfrontend.connectors.*
 import uk.gov.hmrc.preferencesadminfrontend.controllers.model.Event
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, OptedOut, PreferenceNotFound }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.PrefRoute.{ MobileApp, Online }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, PrefRoute, Preference, TaxIdentifier }
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase

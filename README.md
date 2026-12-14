@@ -11,6 +11,16 @@ The password is a Base64 encoded an encrypted password. In order to generate a p
 
 The configuration must be updated with the new user and the application should be redeployed.
 
+# API
+
+| Path                                            | Supported Methods | Description                                                                                                              |
+|-------------------------------------------------|-------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `/bulk-email-removal`                              | GET               | Display the file upload page for bulk fraud email opt outs    [More...](#get-bulk-email-removal)|
+
+### GET /bulk-email-removal
+
+Authenticated by stride auth. Displays the csv file upload page to process the bulk fraud emails.
+
 ### License
 
 This code is open source software licensed under the [Apache 2.0 License]("http://www.apache.org/licenses/LICENSE-2.0.html")

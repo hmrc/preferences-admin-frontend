@@ -20,25 +20,27 @@ import javax.inject.{ Inject, Singleton }
 import java.time.{ Instant, ZonedDateTime }
 import play.api.Logger
 import play.api.http.Status
-import play.api.libs.functional.syntax._
-import play.api.libs.json._
-import uk.gov.hmrc.http._
+import play.api.libs.functional.syntax.*
+import play.api.libs.json.*
+import uk.gov.hmrc.http.*
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
-import cats.syntax.either._
+import cats.syntax.either.*
 import uk.gov.hmrc.http.HttpReads.Implicits.{ readFromJson, readOptionOfNotFound, readRaw }
 import uk.gov.hmrc.http.client.HttpClientV2
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
 
 import java.net.URI
 import scala.concurrent.{ ExecutionContext, Future }
 import scala.util.Try
+import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 
 object EntityResolverConnector {
   val configKey: String = "entity-resolver"
 }
 
 class UnexpectedOptOutResponse(taxId: TaxIdentifier, status: Int, body: String)
-    extends RuntimeException(s"Tax ID $taxId returned unexpectd status code $status with body '$body'")
+    extends RuntimeException(s"Tax ID $taxId returned unexpected status code $status with body '$body'")
 
 @Singleton
 class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesConfig: ServicesConfig) {
@@ -146,6 +148,48 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
       }
   }
 
+  def fraudEmailOptOut(
+    fraudEmailRecord: FraudEmailRecord
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[OptOutResult] = {
+
+    def warnNotOptedOut(status: Int): Unit =
+      logger.warn(
+        s"Unable to manually opt-out the fraud email ${fraudEmailRecord.email}. Status: $status"
+      )
+
+    httpClient
+      .post(new URI(s"$serviceUrl/entity-resolver-admin/fraud-email-manual-opt-out").toURL)
+      .withBody(Json.toJson(fraudEmailRecord))
+      .execute[HttpResponse]
+      .flatMap { httpResponse =>
+        httpResponse.status match {
+          case Status.OK =>
+            Future.successful(OptedOut)
+
+          case Status.CONFLICT =>
+            warnNotOptedOut(httpResponse.status)
+            Future.successful(AlreadyOptedOut)
+
+          case Status.NOT_FOUND =>
+            warnNotOptedOut(httpResponse.status)
+            Future.successful(PreferenceNotFound)
+
+          case Status.PRECONDITION_FAILED =>
+            warnNotOptedOut(httpResponse.status)
+            Future.successful(PreferenceNotFound)
+
+          case _ =>
+            val exception = new UnexpectedOptOutResponse(
+              TaxIdentifier.ninoIdentifier(fraudEmailRecord.nino),
+              httpResponse.status,
+              httpResponse.body
+            )
+            logger.error(exception.getMessage, exception)
+            Future.failed(exception)
+        }
+      }
+  }
+
   def confirm(entityId: String, itsaId: String)(implicit
     hc: HeaderCarrier,
     ec: ExecutionContext
@@ -160,18 +204,6 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
           case other => s"upstream error when confirming ITSA preference, $other ${httpResponse.body}".asLeft
         }
       }
-}
-
-sealed trait OptOutResult
-
-case object OptedOut extends OptOutResult
-
-case object AlreadyOptedOut extends OptOutResult {
-  val errorCode: String = "AlreadyOptedOut"
-}
-
-case object PreferenceNotFound extends OptOutResult {
-  val errorCode: String = "PreferenceNotFound"
 }
 
 case class Entity(sautr: Option[String], nino: Option[String], itsaId: Option[String])
