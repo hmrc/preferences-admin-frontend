@@ -50,7 +50,7 @@ import java.nio.file.{ Files, Path, Paths, StandardCopyOption }
 import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.*
 import org.mockito.Mockito.*
-import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 import uk.gov.hmrc.preferencesadminfrontend.model.OptedOut
 
@@ -123,6 +123,55 @@ class BulkEmailRemovalControllerSpec
           badParts = Seq.empty
         )
 
+        when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(status = OK)))
+        when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
+
+        val result: Future[Result] =
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+
+        status(result) mustBe OK
+        val body: String = contentAsString(result)
+
+        body must include("Successfully opted out 1 records")
+      } finally {
+        val tempPath: Path = filePart.ref.path
+
+        SingletonTemporaryFileCreator.delete(filePart.ref)
+
+        Files.exists(tempPath) mustBe false
+      }
+    }
+
+    "return 200 and opted out email when file has one entry and is processed successfully but saving of email record fails" in new TestCase {
+
+      val resource: URL = getClass.getResource("/csvs/fraudEmails.csv")
+      val sourcePath: Path = Paths.get(resource.toURI)
+
+      val temporaryFile: TemporaryFile = SingletonTemporaryFileCreator.create("test-upload-", ".csv")
+
+      Files.copy(
+        sourcePath,
+        temporaryFile.path,
+        StandardCopyOption.REPLACE_EXISTING
+      )
+
+      val filePart: FilePart[TemporaryFile] = FilePart(
+        key = "csvFile",
+        filename = "fraudEmails.csv",
+        contentType = Some("text/csv"),
+        ref = temporaryFile
+      )
+
+      try {
+        val formData = MultipartFormData[TemporaryFile](
+          dataParts = Map.empty,
+          files = Seq(filePart),
+          badParts = Seq.empty
+        )
+
+        when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.failed(RuntimeException("error occurred")))
         when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
 
         val result: Future[Result] =
@@ -166,6 +215,9 @@ class BulkEmailRemovalControllerSpec
           files = Seq(filePart),
           badParts = Seq.empty
         )
+
+        when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(status = OK)))
 
         when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
           .thenReturn(Future.failed(new RuntimeException("Exception occurred while calling entity resolver")))
@@ -220,6 +272,6 @@ class BulkEmailRemovalControllerSpec
     val service: BulkFraudEmailOptOutsService = new BulkFraudEmailOptOutsService(mockEntityResolver, bulkOptOutsConfig)
 
     val bulkEmailRemovalController: BulkEmailRemovalController =
-      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mcc)
+      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mockEntityResolver, mcc)
   }
 }
