@@ -19,10 +19,11 @@ package uk.gov.hmrc.preferencesadminfrontend.model
 import org.scalatest.matchers.must.Matchers.mustBe
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.json.*
+import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.NotStarted
 
 class FraudEmailRecordSpec extends PlaySpec {
 
-  "fraudEmailFormats" should {
+  "FraudEmailRecord.fraudEmailFormats" should {
     "read the json correctly" in new TestCase {
       Json.parse(jsonString).as[FraudEmailRecord] mustBe fraudEmailPayload
     }
@@ -38,10 +39,33 @@ class FraudEmailRecordSpec extends PlaySpec {
     }
   }
 
+  "FraudEmailPayloadStatus.fraudEmailStatusFormats" should {
+    "read the json correctly" in new TestCase {
+      Json.parse(fraudEmailStatusJsonString).as[FraudEmailPayloadStatus] mustBe fraudEmailPayloadStatus
+    }
+
+    "write the object correctly" in new TestCase {
+      Json.toJson(fraudEmailPayloadStatus) mustBe Json.parse(fraudEmailStatusJsonString)
+    }
+
+    "throw exception for invalid json" in new TestCase {
+      intercept[JsResultException] {
+        Json.parse(fraudEmailStatusInvalidJsonString).as[FraudEmailPayloadStatus]
+      }
+    }
+  }
+
   trait TestCase {
     val jsonString: String = """{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}"""
     val invalidJsonString = """{"nino":"AB112233A","saUtr":"1234567890","email":"test@test.com"}"""
 
+    val fraudEmailStatusJsonString: String =
+      """{"status":"NOT_STARTED","fraudEmailRecord":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+
+    val fraudEmailStatusInvalidJsonString =
+      """{"status":"UNKNOWN","fraudEmailRecord":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+
     val fraudEmailPayload = FraudEmailRecord("AB112233A", "1234567890", "test@test.com")
+    val fraudEmailPayloadStatus = FraudEmailPayloadStatus(NotStarted, fraudEmailPayload)
   }
 }
