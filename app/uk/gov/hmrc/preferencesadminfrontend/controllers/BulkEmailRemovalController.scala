@@ -27,7 +27,7 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, semiColonWithSpace }
-import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ FraudEmailRecord, OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
@@ -81,6 +81,9 @@ class BulkEmailRemovalController @Inject() (
         }
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
   }
+
+  private def saveFraudEmailRecords(emailRecords: List[FraudEmailRecord]) =
+    ()
 
   private def processFraudEmailRecords(
     parsedEmailRecords: ParsedFraudEmailRecordsResult
