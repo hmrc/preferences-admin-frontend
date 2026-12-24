@@ -17,7 +17,6 @@
 package uk.gov.hmrc.preferencesadminfrontend.controllers
 
 import org.apache.pekko.actor.ActorSystem
-import org.mongodb.scala.bson.ObjectId
 import play.api.Logging
 import play.api.i18n.I18nSupport
 import play.api.libs.Files.TemporaryFile
@@ -27,17 +26,14 @@ import play.api.mvc.*
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
-import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
-import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.NotStarted
-import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, instantNow, semiColonWithSpace }
-import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailRemoval, FraudEmailRecord, OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, semiColonWithSpace }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
 
 import javax.inject.{ Inject, Singleton }
 import scala.concurrent.{ ExecutionContext, Future }
-import scala.util.control.NonFatal
 
 @Singleton
 class BulkEmailRemovalController @Inject() (
@@ -45,7 +41,6 @@ class BulkEmailRemovalController @Inject() (
   bulkEmailRemovalConfirmationView: bulk_email_removal_confirmation,
   strideAuth: StrideAuth,
   bulkFraudEmailOptOutsService: BulkFraudEmailOptOutsService,
-  entityResolverConnector: EntityResolverConnector,
   val mcc: MessagesControllerComponents
 )(implicit
   appConfig: AppConfig,
@@ -79,50 +74,13 @@ class BulkEmailRemovalController @Inject() (
                   )
                 )
               } else {
-                val fileName: Option[String] = Option(path.getFileName).map(_.toString)
-
-                saveThenProcess(fileName, parsedEmailRecords)
+                processFraudEmailRecords(parsedEmailRecords)
               }
             }
           }
         }
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
   }
-
-  private def saveThenProcess(fileName: Option[String], parsedEmailRecords: ParsedFraudEmailRecordsResult)(implicit
-    request: Request[_]
-  ): Future[Result] =
-    for {
-      _ <- Future.traverse(parsedEmailRecords.emailRecords) { emailRecord =>
-             saveFraudEmailRecords(fileName, emailRecord).recover { case NonFatal(ex) =>
-               logger.error(s"Save failed for email record with ${emailRecord.email}")
-             }
-           }
-      result <- processFraudEmailRecords(parsedEmailRecords)
-    } yield result
-
-  private def saveFraudEmailRecords(fileName: Option[String], emailRecord: FraudEmailRecord)(implicit
-    request: Request[_]
-  ) =
-    entityResolverConnector.saveFraudEmailRecord(populateBulkEmailRemoval(fileName, emailRecord)).flatMap { res =>
-      if (res.status == OK) {
-        Future.successful(())
-      } else {
-        Future.failed(RuntimeException(s"error occurred while saving the email record for ${emailRecord.email}"))
-      }
-    }
-
-  private def populateBulkEmailRemoval(fileName: Option[String], emailRecord: FraudEmailRecord) =
-    BulkEmailRemoval(
-      _id = new ObjectId(),
-      nino = emailRecord.nino,
-      sautr = emailRecord.sautr,
-      emailId = emailRecord.email,
-      status = NotStarted,
-      uploadedUerId = emailRecord.email,
-      dateUploaded = instantNow(),
-      fileName = fileName
-    )
 
   private def processFraudEmailRecords(
     parsedEmailRecords: ParsedFraudEmailRecordsResult

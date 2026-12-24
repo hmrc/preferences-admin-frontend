@@ -125,7 +125,9 @@ class BulkEmailRemovalControllerSpec
 
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.successful(HttpResponse(status = OK)))
+
         when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
+        when(mockEntityResolver.updateFraudEmailRecord(any)(any, any)).thenReturn(Future.successful(HttpResponse(OK)))
 
         val result: Future[Result] =
           bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
@@ -172,7 +174,11 @@ class BulkEmailRemovalControllerSpec
 
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.failed(RuntimeException("error occurred")))
+
         when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
+
+        when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(NOT_FOUND)))
 
         val result: Future[Result] =
           bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
@@ -221,6 +227,9 @@ class BulkEmailRemovalControllerSpec
 
         when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
           .thenReturn(Future.failed(new RuntimeException("Exception occurred while calling entity resolver")))
+
+        when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(status = OK)))
 
         val result: Future[Result] =
           bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
@@ -272,6 +281,6 @@ class BulkEmailRemovalControllerSpec
     val service: BulkFraudEmailOptOutsService = new BulkFraudEmailOptOutsService(mockEntityResolver, bulkOptOutsConfig)
 
     val bulkEmailRemovalController: BulkEmailRemovalController =
-      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mockEntityResolver, mcc)
+      new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mcc)
   }
 }

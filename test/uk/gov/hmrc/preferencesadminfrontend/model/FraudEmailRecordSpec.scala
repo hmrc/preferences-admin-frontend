@@ -60,10 +60,10 @@ class FraudEmailRecordSpec extends PlaySpec {
     val invalidJsonString = """{"nino":"AB112233A","saUtr":"1234567890","email":"test@test.com"}"""
 
     val fraudEmailStatusJsonString: String =
-      """{"status":"NOT_STARTED","fraudEmailRecord":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+      """{"status":"NOT_STARTED","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailStatusInvalidJsonString =
-      """{"status":"UNKNOWN","fraudEmailRecord":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+      """{"status":"UNKNOWN","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailPayload = FraudEmailRecord("AB112233A", "1234567890", "test@test.com")
     val fraudEmailPayloadStatus = FraudEmailPayloadStatus(NotStarted, fraudEmailPayload)

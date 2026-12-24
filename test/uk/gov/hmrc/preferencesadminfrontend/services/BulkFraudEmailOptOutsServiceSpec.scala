@@ -19,6 +19,7 @@ package uk.gov.hmrc.preferencesadminfrontend.services
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.mockito.Mockito.when
+import org.mongodb.scala.bson.ObjectId
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.time.{ Millis, Seconds, Span }
@@ -28,6 +29,7 @@ import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 import uk.gov.hmrc.preferencesadminfrontend.model.*
+import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.NotStarted
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
 import java.nio.charset.StandardCharsets
@@ -263,6 +265,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     "process the email records and opt-out the records successfully" in new TestCase {
       when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord1)).thenReturn(Future.successful(OptedOut))
       when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord2)).thenReturn(Future.successful(OptedOut))
+      when(mockEntityResolverConnector.saveFraudEmailRecord(emailRecord2)).thenReturn(Future.successful(OptedOut))
 
       val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(emailRecords))
 
@@ -314,13 +317,36 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     val maxUploadEntries = 100
     val maxOptOutsPerSecond = 10
 
+    val ninoStr1 = "NA000914D"
+
+    val sautrStr1 = "1234567890"
+    val sautrStr2 = "1234567891"
+
     val testEmail1 = "test@test.com"
     val testEmail2 = "test1@test.com"
 
-    val emailRecord1 = FraudEmailRecord("NA000914D", "1234567890", testEmail1)
-    val emailRecord2 = FraudEmailRecord("NA000914D", "1234567891", testEmail2)
+    val emailRecord1 = FraudEmailRecord(ninoStr1, "1234567890", testEmail1)
+    val emailRecord2 = FraudEmailRecord(ninoStr1, "1234567891", testEmail2)
 
     val emailRecords: Seq[FraudEmailRecord] = Seq(emailRecord1, emailRecord2)
+
+    val bulkEmailRemoval1 = BulkEmailRemoval(
+      _id = new ObjectId(),
+      nino = ninoStr1,
+      sautr = sautrStr1,
+      emailId = testEmail1,
+      status = NotStarted,
+      uploadedUerId = testEmail1
+    )
+
+    val bulkEmailRemoval2 = BulkEmailRemoval(
+      _id = new ObjectId(),
+      nino = ninoStr1,
+      sautr = sautrStr1,
+      emailId = testEmail2,
+      status = NotStarted,
+      uploadedUerId = testEmail2
+    )
 
     val mockEntityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]
 

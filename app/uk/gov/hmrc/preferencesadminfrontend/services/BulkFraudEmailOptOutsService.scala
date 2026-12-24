@@ -28,11 +28,15 @@ import org.apache.pekko.stream.scaladsl.{ FileIO, Flow, Sink }
 import org.apache.pekko.util.ByteString
 import play.api.Logging
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
-import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailOptOutResult, BulkEmailRemoval, FailedCallBulkEmailOptOutResult, FraudEmailPayloadStatus, FraudEmailRecord, OptedOut, ParsedFraudEmailRecordsResult, PreferenceNotFound, ProcessedBulkEmailOptOutResult }
 import org.apache.pekko.stream.Materializer
+import org.mongodb.scala.bson.ObjectId
+import play.api.http.Status.{ NOT_FOUND, OK }
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.preferencesadminfrontend.*
+import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.{ Failed, NotStarted, Success }
 
+import scala.util.control.NonFatal
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ ExecutionContext, Future }
 
@@ -124,17 +128,65 @@ class BulkFraudEmailOptOutsService @Inject() (
     Source(emailRecords)
       .throttle(bulkOptOutsConfig.maxOptOutsPerSecond, 1.second)
       .mapAsync(parallelism = 2) { emailRecord =>
-        entityResolverConnector
-          .fraudEmailOptOut(emailRecord)
-          .map { optOutResult =>
-            ProcessedBulkEmailOptOutResult(emailRecord.email, optOutResult)
+        for {
+          res <- entityResolverConnector
+                   .saveFraudEmailRecord(populateBulkEmailRemoval(emailRecord))
+                   .flatMap { res1 =>
+                     if (res1.status == OK) {
+                       Future.successful(())
+                     } else {
+                       Future.failed(
+                         RuntimeException(s"error occurred while saving the email record for ${emailRecord.email}")
+                       )
+                     }
+                   }
+                   .recover { case NonFatal(ex) => () }
+
+          optOutResult: BulkEmailOptOutResult <- entityResolverConnector
+                                                   .fraudEmailOptOut(emailRecord)
+                                                   .map { optOutRes =>
+                                                     ProcessedBulkEmailOptOutResult(emailRecord.email, optOutRes)
+                                                   }
+                                                   .recover { case throwable: Throwable =>
+                                                     logger.error(
+                                                       s"Bulk opt out processing failed for ${emailRecord.email} record",
+                                                       throwable
+                                                     )
+                                                     FailedCallBulkEmailOptOutResult(emailRecord.email)
+                                                   }
+          (statusForUpdate, reasonForUpdate: String) = statusAndReasonForUpdate(optOutResult)
+          emailPayloadStatus = FraudEmailPayloadStatus(statusForUpdate, emailRecord)
+          updateResponse <- entityResolverConnector.updateFraudEmailRecord(emailPayloadStatus)
+        } yield {
+          updateResponse.status match {
+            case OK        => logger.info("Email record has been successfully updated")
+            case NOT_FOUND => logger.warn("Email record could not be found hence not updated")
+            case _         => logger.error("Error occurred and Email record could not be updated")
           }
-          .recover { case throwable: Throwable =>
-            logger.error(s"Bulk opt out processing failed for ${emailRecord.email} record", throwable)
-            FailedCallBulkEmailOptOutResult(emailRecord.email)
-          }
+          optOutResult
+        }
+
       }
       .runWith(Sink.seq)
       .map(results => results.toList)
+
+  private def statusAndReasonForUpdate(optOutResult: BulkEmailOptOutResult): (Success.type | Failed.type, String) =
+    optOutResult match {
+      case ProcessedBulkEmailOptOutResult(_, OptedOut)           => (Success, "Successfully opted out")
+      case ProcessedBulkEmailOptOutResult(_, AlreadyOptedOut)    => (Failed, "AlreadyOptedOut")
+      case ProcessedBulkEmailOptOutResult(_, PreferenceNotFound) => (Failed, "PreferenceNotFound")
+      case _                                                     => (Failed, "Error occurred during the process")
+    }
+
+  private def populateBulkEmailRemoval(emailRecord: FraudEmailRecord) =
+    BulkEmailRemoval(
+      _id = new ObjectId(),
+      nino = emailRecord.nino,
+      sautr = emailRecord.sautr,
+      emailId = emailRecord.email,
+      status = NotStarted,
+      uploadedUerId = emailRecord.email,
+      dateUploaded = instantNow()
+    )
 
 }
