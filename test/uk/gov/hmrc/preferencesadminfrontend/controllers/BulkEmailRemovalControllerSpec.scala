@@ -52,7 +52,6 @@ import org.mockito.ArgumentMatchers.*
 import org.mockito.Mockito.*
 import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
-import uk.gov.hmrc.preferencesadminfrontend.model.OptedOut
 
 class BulkEmailRemovalControllerSpec
     extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
@@ -126,8 +125,8 @@ class BulkEmailRemovalControllerSpec
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.successful(HttpResponse(status = OK)))
 
-        when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
-        when(mockEntityResolver.updateFraudEmailRecord(any)(any, any)).thenReturn(Future.successful(HttpResponse(OK)))
+        // when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
+        // when(mockEntityResolver.updateFraudEmailRecord(any)(any, any)).thenReturn(Future.successful(HttpResponse(OK)))
 
         val result: Future[Result] =
           bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
@@ -135,7 +134,7 @@ class BulkEmailRemovalControllerSpec
         status(result) mustBe OK
         val body: String = contentAsString(result)
 
-        body must include("Successfully opted out 1 records")
+        body must include("The file has been accepted for processing")
       } finally {
         val tempPath: Path = filePart.ref.path
 
@@ -173,12 +172,12 @@ class BulkEmailRemovalControllerSpec
         )
 
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
-          .thenReturn(Future.failed(RuntimeException("error occurred")))
+          .thenReturn(Future.successful(HttpResponse(status = INTERNAL_SERVER_ERROR)))
 
-        when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
+        // when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
 
-        when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
-          .thenReturn(Future.successful(HttpResponse(NOT_FOUND)))
+        /*when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(NOT_FOUND)))*/
 
         val result: Future[Result] =
           bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
@@ -186,7 +185,7 @@ class BulkEmailRemovalControllerSpec
         status(result) mustBe OK
         val body: String = contentAsString(result)
 
-        body must include("Successfully opted out 1 records")
+        body must include("The file has been accepted for processing")
       } finally {
         val tempPath: Path = filePart.ref.path
 
@@ -225,11 +224,11 @@ class BulkEmailRemovalControllerSpec
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.successful(HttpResponse(status = OK)))
 
-        when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
+        /*when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
           .thenReturn(Future.failed(new RuntimeException("Exception occurred while calling entity resolver")))
 
         when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
-          .thenReturn(Future.successful(HttpResponse(status = OK)))
+          .thenReturn(Future.successful(HttpResponse(status = OK)))*/
 
         val result: Future[Result] =
           bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
@@ -237,7 +236,7 @@ class BulkEmailRemovalControllerSpec
         status(result) mustBe OK
         val body: String = contentAsString(result)
 
-        body must include("Successfully opted out 0 records")
+        body must include("The file has been accepted for processing")
       } finally {
         val tempPath: Path = filePart.ref.path
 

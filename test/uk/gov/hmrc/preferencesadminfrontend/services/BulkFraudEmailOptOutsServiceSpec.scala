@@ -17,6 +17,7 @@
 package uk.gov.hmrc.preferencesadminfrontend.services
 
 import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.http.scaladsl.model.HttpResponse
 import org.apache.pekko.stream.Materializer
 import org.mockito.Mockito.when
 import org.mongodb.scala.bson.ObjectId
@@ -265,7 +266,8 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     "process the email records and opt-out the records successfully" in new TestCase {
       when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord1)).thenReturn(Future.successful(OptedOut))
       when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord2)).thenReturn(Future.successful(OptedOut))
-      when(mockEntityResolverConnector.saveFraudEmailRecord(emailRecord2)).thenReturn(Future.successful(OptedOut))
+      when(mockEntityResolverConnector.saveFraudEmailRecord(bulkEmailRemoval1))
+        .thenReturn(Future.successful(HttpResponse(status = OK)))
 
       val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(emailRecords))
 

@@ -74,7 +74,11 @@ class BulkEmailRemovalController @Inject() (
                   )
                 )
               } else {
-                processFraudEmailRecords(parsedEmailRecords)
+                // processFraudEmailRecords(parsedEmailRecords) /* has been commented in favour of first step of async processing
+                val saveOperationResult: Seq[Future[Unit]] =
+                  bulkFraudEmailOptOutsService.saveFraudEmailRecord(parsedEmailRecords.emailRecords)
+
+                Future.sequence(saveOperationResult).map(_ => Ok(bulkEmailRemovalConfirmationView(List())))
               }
             }
           }
@@ -82,6 +86,7 @@ class BulkEmailRemovalController @Inject() (
         .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
   }
 
+  // Will be used once we have the complete solution
   private def processFraudEmailRecords(
     parsedEmailRecords: ParsedFraudEmailRecordsResult
   )(implicit request: Request[_]) =
