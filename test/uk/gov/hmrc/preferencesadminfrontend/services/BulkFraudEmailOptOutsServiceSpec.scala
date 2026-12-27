@@ -17,7 +17,6 @@
 package uk.gov.hmrc.preferencesadminfrontend.services
 
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.http.scaladsl.model.HttpResponse
 import org.apache.pekko.stream.Materializer
 import org.mockito.Mockito.when
 import org.mongodb.scala.bson.ObjectId
@@ -26,7 +25,7 @@ import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.time.{ Millis, Seconds, Span }
 import org.scalatestplus.mockito.MockitoSugar
 import play.api.test.Helpers.*
-import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 import uk.gov.hmrc.preferencesadminfrontend.model.*
@@ -35,6 +34,8 @@ import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{ Files, Path, Paths }
+import org.mockito.ArgumentMatchers.*
+
 import scala.concurrent.{ ExecutionContextExecutor, Future }
 
 class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar with ScalaFutures with BeforeAndAfterAll {
@@ -300,6 +301,28 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
         ProcessedBulkEmailOptOutResult(testEmail1, AlreadyOptedOut),
         ProcessedBulkEmailOptOutResult(testEmail2, AlreadyOptedOut)
       )
+    }
+  }
+
+  "saveFraudEmailRecord" should {
+    "create the record successfully" in new TestCase {
+      when(mockEntityResolverConnector.saveFraudEmailRecord(any)(any, any))
+        .thenReturn(Future.successful(HttpResponse(status = OK)))
+
+      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(Seq(emailRecord1))
+      result.foreach { res =>
+        await(res) shouldBe ()
+      }
+    }
+
+    "log the error and return the unit when error occurrs while creating the record" in new TestCase {
+      when(mockEntityResolverConnector.saveFraudEmailRecord(any)(any, any))
+        .thenReturn(Future.successful(HttpResponse(status = INTERNAL_SERVER_ERROR)))
+
+      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(Seq(emailRecord1))
+      result.foreach { res =>
+        await(res) shouldBe ()
+      }
     }
   }
 
