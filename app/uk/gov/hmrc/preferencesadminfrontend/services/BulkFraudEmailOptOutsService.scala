@@ -142,6 +142,7 @@ class BulkFraudEmailOptOutsService @Inject() (
       .map(results => results.toList)
 
   def saveFraudEmailRecord(
+    userId: String,
     emailRecords: Seq[FraudEmailRecord]
   )(implicit ec: ExecutionContext, hc: HeaderCarrier): Seq[Future[Unit]] = {
     val sessionId: Option[SessionId] = hc.sessionId
@@ -149,7 +150,7 @@ class BulkFraudEmailOptOutsService @Inject() (
 
     emailRecords.map { emailRecord =>
       entityResolverConnector
-        .saveFraudEmailRecord(populateBulkEmailRemoval(sessionId, date, emailRecord))
+        .saveFraudEmailRecord(populateBulkEmailRemoval(sessionId, date, userId, emailRecord))
         .flatMap { res =>
           if (res.status == OK) {
             Future.successful(())
@@ -164,6 +165,7 @@ class BulkFraudEmailOptOutsService @Inject() (
   private def populateBulkEmailRemoval(
     sessionId: Option[SessionId],
     dateUploaded: Instant,
+    userId: String,
     emailRecord: FraudEmailRecord
   ) =
     BulkEmailRemoval(
@@ -172,7 +174,7 @@ class BulkFraudEmailOptOutsService @Inject() (
       sautr = emailRecord.sautr,
       emailId = emailRecord.email,
       status = NotStarted,
-      uploadedUerId = emailRecord.email,
+      uploadedUserId = userId,
       uploadedSessionId = sessionId.map(_.value),
       dateUploaded = dateUploaded
     )

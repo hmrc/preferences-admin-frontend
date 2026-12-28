@@ -24,7 +24,7 @@ import play.api.libs.Files.TemporaryFile
 import java.nio.file.Files
 import play.api.mvc.*
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
-import uk.gov.hmrc.preferencesadminfrontend.auth.StrideAuth
+import uk.gov.hmrc.preferencesadminfrontend.auth.{ OperatorDetails, StrideAuth }
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, semiColonWithSpace }
 import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
@@ -52,38 +52,44 @@ class BulkEmailRemovalController @Inject() (
     Future.successful(Ok(bulkEmailRemovalHomeView()))
   }
 
-  def uploadBulkEmailsAndProcess(): Action[MultipartFormData[TemporaryFile]] = Action.async(parse.multipartFormData) {
-    implicit request =>
-      request.body
-        .file("csvFile")
-        .map { filePart =>
-          val path = filePart.ref.path
+  def uploadBulkEmailsAndProcess(): Action[AnyContent] =
+    strideAuth.authorisedFromStride { implicit request => user =>
+      request.body.asMultipartFormData.flatMap(_.file("csvFile")) match {
+        case Some(filePart) => processCsvFile(user, filePart)
+        case None => Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected))))
+      }
+    }
 
-          if (!Files.exists(path)) {
-            Future.successful(Ok(bulkEmailRemovalHomeView(Some("CSV file is not found"))))
-          } else {
-            bulkFraudEmailOptOutsService.readBulkEmailOptOutsFromFile(path).flatMap { parsedEmailRecords =>
-              val (headerErrors, rowErrors) = parsedEmailRecords.errors.partition(_.startsWith("header:"))
+  private def processCsvFile(user: OperatorDetails, filePart: MultipartFormData.FilePart[TemporaryFile])(implicit
+    request: Request[_]
+  ) = {
+    val userId = user.email
 
-              if (headerErrors.nonEmpty) {
-                Future.successful(
-                  Ok(
-                    bulkEmailRemovalHomeView(
-                      Some(headerErrors.map(_.replace("header:", emptyString)).mkString(semiColonWithSpace))
-                    )
-                  )
-                )
-              } else {
-                // processFraudEmailRecords(parsedEmailRecords) /* has been commented in favour of first step of async processing
-                val saveOperationResult: Seq[Future[Unit]] =
-                  bulkFraudEmailOptOutsService.saveFraudEmailRecord(parsedEmailRecords.emailRecords)
+    val path = filePart.ref.path
 
-                Future.sequence(saveOperationResult).map(_ => Ok(bulkEmailRemovalConfirmationView(List())))
-              }
-            }
-          }
+    if (!Files.exists(path)) {
+      Future.successful(Ok(bulkEmailRemovalHomeView(Some("CSV file is not found"))))
+    } else {
+      bulkFraudEmailOptOutsService.readBulkEmailOptOutsFromFile(path).flatMap { parsedEmailRecords =>
+        val (headerErrors, rowErrors) = parsedEmailRecords.errors.partition(_.startsWith("header:"))
+
+        if (headerErrors.nonEmpty) {
+          Future.successful(
+            Ok(
+              bulkEmailRemovalHomeView(
+                Some(headerErrors.map(_.replace("header:", emptyString)).mkString(semiColonWithSpace))
+              )
+            )
+          )
+        } else {
+          // processFraudEmailRecords(parsedEmailRecords) /* has been commented in favour of first step of async processing
+          val saveOperationResult: Seq[Future[Unit]] =
+            bulkFraudEmailOptOutsService.saveFraudEmailRecord(userId, parsedEmailRecords.emailRecords)
+
+          Future.sequence(saveOperationResult).map(_ => Ok(bulkEmailRemovalConfirmationView(List())))
         }
-        .getOrElse(Future.successful(Ok(bulkEmailRemovalHomeView(Some(BulkUploadErrorMessages.noCsvFileSelected)))))
+      }
+    }
   }
 
   // Will be used once we have the complete solution

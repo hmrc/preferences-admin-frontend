@@ -309,7 +309,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
       when(mockEntityResolverConnector.saveFraudEmailRecord(any)(any, any))
         .thenReturn(Future.successful(HttpResponse(status = OK)))
 
-      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(Seq(emailRecord1))
+      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(testEmail1, Seq(emailRecord1))
       result.foreach { res =>
         await(res) shouldBe ()
       }
@@ -319,7 +319,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
       when(mockEntityResolverConnector.saveFraudEmailRecord(any)(any, any))
         .thenReturn(Future.successful(HttpResponse(status = INTERNAL_SERVER_ERROR)))
 
-      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(Seq(emailRecord1))
+      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(testEmail1, Seq(emailRecord1))
       result.foreach { res =>
         await(res) shouldBe ()
       }
@@ -361,7 +361,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
       sautr = sautrStr1,
       emailId = testEmail1,
       status = NotStarted,
-      uploadedUerId = testEmail1
+      uploadedUserId = testEmail1
     )
 
     val bulkEmailRemoval2 = BulkEmailRemoval(
@@ -370,7 +370,7 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
       sautr = sautrStr1,
       emailId = testEmail2,
       status = NotStarted,
-      uploadedUerId = testEmail2
+      uploadedUserId = testEmail2
     )
 
     val mockEntityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]

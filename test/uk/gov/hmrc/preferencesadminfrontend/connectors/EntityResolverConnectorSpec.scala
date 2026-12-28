@@ -54,7 +54,7 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
       sautr = saUtrString,
       emailId = email,
       status = NotStarted,
-      uploadedUerId = email,
+      uploadedUserId = email,
       dateUploaded = instantNow()
     )
 

@@ -27,13 +27,13 @@ import play.api.{ Application, inject }
 import play.api.http.*
 import play.api.i18n.MessagesApi
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
+import play.api.mvc.{ AnyContent, AnyContentAsMultipartFormData, DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
 import play.api.test.CSRFTokenHelper.CSRFFRequestHeader
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
-import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
+import uk.gov.hmrc.preferencesadminfrontend.auth.{ FakeStrideAuth, RejectingFakeStrideAuth }
 import uk.gov.hmrc.preferencesadminfrontend.config.{ AppConfig, BulkOptOutsConfig }
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
@@ -73,10 +73,12 @@ class BulkEmailRemovalControllerSpec
     val fakeRequest =
       FakeRequest("POST", routes.BulkEmailRemovalController.uploadBulkEmailsAndProcess().url).withCSRFToken
 
-    "return 400 when form binding fails" in new TestCase {
-      val result: Accumulator[ByteString, Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest)
+    "return 401 when stride auth authorization fails " in new TestCase {
 
-      status(result) mustBe BAD_REQUEST
+      val result: Accumulator[ByteString, Result] =
+        bulkEmailRemovalControllerWithRejectingStrideAuth.uploadBulkEmailsAndProcess()(fakeRequest)
+
+      status(result) mustBe UNAUTHORIZED
     }
 
     "return 200 but display no entries were found if file was empty" in new TestCase {
@@ -86,8 +88,10 @@ class BulkEmailRemovalControllerSpec
         badParts = Seq.empty
       )
 
+      val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
       val result: Future[Result] =
-        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
       status(result) mustBe OK
       val body: String = contentAsString(result)
@@ -122,14 +126,13 @@ class BulkEmailRemovalControllerSpec
           badParts = Seq.empty
         )
 
+        val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.successful(HttpResponse(status = OK)))
 
-        // when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
-        // when(mockEntityResolver.updateFraudEmailRecord(any)(any, any)).thenReturn(Future.successful(HttpResponse(OK)))
-
         val result: Future[Result] =
-          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
         status(result) mustBe OK
         val body: String = contentAsString(result)
@@ -171,16 +174,13 @@ class BulkEmailRemovalControllerSpec
           badParts = Seq.empty
         )
 
+        val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.successful(HttpResponse(status = INTERNAL_SERVER_ERROR)))
 
-        // when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
-
-        /*when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
-          .thenReturn(Future.successful(HttpResponse(NOT_FOUND)))*/
-
         val result: Future[Result] =
-          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
         status(result) mustBe OK
         val body: String = contentAsString(result)
@@ -221,17 +221,13 @@ class BulkEmailRemovalControllerSpec
           badParts = Seq.empty
         )
 
+        val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
         when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
           .thenReturn(Future.successful(HttpResponse(status = OK)))
 
-        /*when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
-          .thenReturn(Future.failed(new RuntimeException("Exception occurred while calling entity resolver")))
-
-        when(mockEntityResolver.updateFraudEmailRecord(any)(any, any))
-          .thenReturn(Future.successful(HttpResponse(status = OK)))*/
-
         val result: Future[Result] =
-          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
         status(result) mustBe OK
         val body: String = contentAsString(result)
@@ -281,5 +277,10 @@ class BulkEmailRemovalControllerSpec
 
     val bulkEmailRemovalController: BulkEmailRemovalController =
       new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mcc)
+
+    val rejectingStrideAuth = new RejectingFakeStrideAuth(authConnector, servicesConfig, defaultActionBuilder)
+
+    lazy val bulkEmailRemovalControllerWithRejectingStrideAuth: BulkEmailRemovalController =
+      new BulkEmailRemovalController(homeView, confirmationView, rejectingStrideAuth, service, mcc)
   }
 }
