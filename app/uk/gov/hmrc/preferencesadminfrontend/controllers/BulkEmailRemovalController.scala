@@ -84,7 +84,13 @@ class BulkEmailRemovalController @Inject() (
           val saveOperationResult: Seq[Future[Unit]] =
             bulkFraudEmailOptOutsService.saveFraudEmailRecord(userId, parsedEmailRecords.emailRecords)
 
-          Future.sequence(saveOperationResult).map(_ => Ok(bulkEmailRemovalConfirmationView(List())))
+          saveOperationResult.foreach { f =>
+            f.failed.foreach(ex =>
+              logger.error(s"Background processing failed for the future with exception :: ${ex.getMessage}")
+            )
+          }
+
+          Future.successful(Ok(bulkEmailRemovalConfirmationView(List())))
         }
       }
     }
