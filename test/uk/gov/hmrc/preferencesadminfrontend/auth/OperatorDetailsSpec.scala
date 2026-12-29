@@ -33,7 +33,7 @@ class OperatorDetailsSpec extends PlaySpec {
     }
   }
 
-  "" should {
+  "Json Writes" should {
     "write the object correctly" in new TestCase {
       Json.toJson(operatorDetailsOb) mustBe Json.parse(operatorDetailsJsonString)
     }
