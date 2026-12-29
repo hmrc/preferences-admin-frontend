@@ -27,7 +27,6 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendController
 import uk.gov.hmrc.preferencesadminfrontend.auth.{ OperatorDetails, StrideAuth }
 import uk.gov.hmrc.preferencesadminfrontend.config.AppConfig
 import uk.gov.hmrc.preferencesadminfrontend.{ emptyString, semiColonWithSpace }
-import uk.gov.hmrc.preferencesadminfrontend.model.{ OptedOut, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
 import uk.gov.hmrc.preferencesadminfrontend.services.BulkFraudEmailOptOutsService
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
 import uk.gov.hmrc.preferencesadminfrontend.views.messages.BulkUploadErrorMessages
@@ -82,7 +81,6 @@ class BulkEmailRemovalController @Inject() (
             )
           )
         } else {
-          // processFraudEmailRecords(parsedEmailRecords) /* has been commented in favour of first step of async processing
           val saveOperationResult: Seq[Future[Unit]] =
             bulkFraudEmailOptOutsService.saveFraudEmailRecord(userId, parsedEmailRecords.emailRecords)
 
@@ -92,16 +90,4 @@ class BulkEmailRemovalController @Inject() (
     }
   }
 
-  // Will be used once we have the complete solution
-  private def processFraudEmailRecords(
-    parsedEmailRecords: ParsedFraudEmailRecordsResult
-  )(implicit request: Request[_]) =
-    bulkFraudEmailOptOutsService.processFraudEmailRecords(parsedEmailRecords.emailRecords).map { bulkOptOut =>
-      val optOutEmails: List[String] = bulkOptOut.collect {
-        case ProcessedBulkEmailOptOutResult(email, OptedOut) => email
-        case _                                               => emptyString
-      }
-
-      Ok(bulkEmailRemovalConfirmationView(optOutEmails.filter(_.nonEmpty)))
-    }
 }
