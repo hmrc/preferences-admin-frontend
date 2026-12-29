@@ -42,6 +42,9 @@ class FraudEmailRecordSpec extends PlaySpec {
   "FraudEmailPayloadStatus.fraudEmailStatusFormats" should {
     "read the json correctly" in new TestCase {
       Json.parse(fraudEmailStatusJsonString).as[FraudEmailPayloadStatus] mustBe fraudEmailPayloadStatus
+      Json.parse(fraudEmailStatusJsonString1).as[FraudEmailPayloadStatus] mustBe fraudEmailPayloadStatus.copy(reason =
+        None
+      )
     }
 
     "write the object correctly" in new TestCase {
@@ -56,16 +59,20 @@ class FraudEmailRecordSpec extends PlaySpec {
   }
 
   trait TestCase {
+    val testReason = "Preference not found"
     val jsonString: String = """{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}"""
     val invalidJsonString = """{"nino":"AB112233A","saUtr":"1234567890","email":"test@test.com"}"""
 
     val fraudEmailStatusJsonString: String =
+      """{"status":"NOT_STARTED","reason":"Preference not found","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+
+    val fraudEmailStatusJsonString1: String =
       """{"status":"NOT_STARTED","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailStatusInvalidJsonString =
-      """{"status":"UNKNOWN","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+      """{"status":"UNKNOWN","reason":"Preference not found","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailPayload = FraudEmailRecord("AB112233A", "1234567890", "test@test.com")
-    val fraudEmailPayloadStatus = FraudEmailPayloadStatus(NotStarted, fraudEmailPayload)
+    val fraudEmailPayloadStatus = FraudEmailPayloadStatus(NotStarted, Some(testReason), fraudEmailPayload)
   }
 }

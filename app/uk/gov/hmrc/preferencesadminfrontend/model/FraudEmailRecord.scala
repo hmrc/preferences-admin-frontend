@@ -26,7 +26,11 @@ object FraudEmailRecord {
 
 case class ParsedFraudEmailRecordsResult(emailRecords: List[FraudEmailRecord], errors: List[String])
 
-case class FraudEmailPayloadStatus(status: EmailRemovalStatus, fraudEmailPayload: FraudEmailRecord)
+case class FraudEmailPayloadStatus(
+  status: EmailRemovalStatus,
+  reason: Option[String] = None,
+  fraudEmailPayload: FraudEmailRecord
+)
 
 object FraudEmailPayloadStatus {
   implicit val fraudEmailStatusFormats: OFormat[FraudEmailPayloadStatus] = Json.format[FraudEmailPayloadStatus]

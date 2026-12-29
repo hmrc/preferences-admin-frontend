@@ -36,6 +36,7 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
 
   class TestCase {
     val emptyString = ""
+    val testReason = "Preference not found"
 
     val defaultNoForRandom = 1000000
     val sautr = TaxIdentifier("sautr", Random.nextInt(defaultNoForRandom).toString)
@@ -58,7 +59,8 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
       dateUploaded = instantNow()
     )
 
-    val fraudEmailPayloadStatus: FraudEmailPayloadStatus = FraudEmailPayloadStatus(InProgress, fraudEmailPayLoad)
+    val fraudEmailPayloadStatus: FraudEmailPayloadStatus =
+      FraudEmailPayloadStatus(InProgress, Some(testReason), fraudEmailPayLoad)
 
     implicit val hc: HeaderCarrier = HeaderCarrier()
 
