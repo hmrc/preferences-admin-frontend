@@ -16,33 +16,10 @@
 
 package uk.gov.hmrc.preferencesadminfrontend.model
 
-import play.api.libs.json.{ Format, JsError, JsResult, JsString, JsSuccess, Json, OFormat, Reads, Writes }
+import play.api.libs.json.{ JsError, JsResult, JsSuccess, Json, OFormat, Reads, Writes }
 
 import java.time.Instant
 import uk.gov.hmrc.preferencesadminfrontend.instantNow
-
-enum EmailRemovalStatus(val value: String) {
-  case NotStarted extends EmailRemovalStatus("NOT_STARTED")
-  case InProgress extends EmailRemovalStatus("IN_PROGRESS")
-  case Success extends EmailRemovalStatus("SUCCESS")
-  case Failed extends EmailRemovalStatus("FAILED")
-  case Complete extends EmailRemovalStatus("COMPLETE")
-}
-
-object EmailRemovalStatus {
-  def fromString(status: String): Option[EmailRemovalStatus] = values.find(_.value == status)
-
-  implicit val emailRemovalStatusFormat: Format[EmailRemovalStatus] = Format(
-    Reads {
-      case JsString(status) =>
-        fromString(status).fold[JsResult[EmailRemovalStatus]](JsError(s"Unknown emailRemoval status: $status"))(
-          JsSuccess[EmailRemovalStatus](_)
-        )
-      case _ => JsError("Invalid input, String expected")
-    },
-    Writes(status => JsString(status.value))
-  )
-}
 
 case class BulkEmailRemoval(
   nino: String,
