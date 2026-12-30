@@ -19,7 +19,6 @@ package uk.gov.hmrc.preferencesadminfrontend.model
 import org.scalatest.matchers.must.Matchers.mustBe
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.json.*
-import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.NotStarted
 
 class FraudEmailRecordSpec extends PlaySpec {
 
@@ -64,15 +63,15 @@ class FraudEmailRecordSpec extends PlaySpec {
     val invalidJsonString = """{"nino":"AB112233A","saUtr":"1234567890","email":"test@test.com"}"""
 
     val fraudEmailStatusJsonString: String =
-      """{"status":"NOT_STARTED","reason":"Preference not found","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+      """{"reason":"Preference not found","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailStatusJsonString1: String =
-      """{"status":"NOT_STARTED","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+      """{"fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailStatusInvalidJsonString =
-      """{"status":"UNKNOWN","reason":"Preference not found","fraudEmailPayload":{"nino":"AB112233A","sautr":"1234567890","email":"test@test.com"}}"""
+      """{"reason":"Preference not found","fraudEmailPayload":{"sautr":"1234567890","email":"test@test.com"}}"""
 
     val fraudEmailPayload = FraudEmailRecord("AB112233A", "1234567890", "test@test.com")
-    val fraudEmailPayloadStatus = FraudEmailPayloadStatus(NotStarted, Some(testReason), fraudEmailPayload)
+    val fraudEmailPayloadStatus = FraudEmailPayloadStatus(Some(testReason), fraudEmailPayload)
   }
 }

@@ -48,7 +48,6 @@ case class BulkEmailRemoval(
   nino: String,
   sautr: String,
   emailId: String,
-  status: EmailRemovalStatus,
   reason: Option[String] = None,
   uploadedUserId: String,
   uploadedSessionId: Option[String] = None,

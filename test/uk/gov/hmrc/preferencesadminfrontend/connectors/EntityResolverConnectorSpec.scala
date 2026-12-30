@@ -21,7 +21,6 @@ import play.api.http.Status
 import play.api.http.Status.{ INTERNAL_SERVER_ERROR, NOT_FOUND, OK }
 import play.api.libs.json.*
 import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
-import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.{ InProgress, NotStarted }
 import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailRemoval, FraudEmailPayloadStatus, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ConnectorBaseSpec
@@ -52,13 +51,12 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
       nino = ninoString,
       sautr = saUtrString,
       emailId = email,
-      status = NotStarted,
       uploadedUserId = email,
       dateUploaded = instantNow()
     )
 
     val fraudEmailPayloadStatus: FraudEmailPayloadStatus =
-      FraudEmailPayloadStatus(InProgress, Some(testReason), fraudEmailPayLoad)
+      FraudEmailPayloadStatus(Some(testReason), fraudEmailPayLoad)
 
     implicit val hc: HeaderCarrier = HeaderCarrier()
 

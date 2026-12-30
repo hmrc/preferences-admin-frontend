@@ -33,7 +33,6 @@ import org.apache.pekko.stream.Materializer
 import play.api.http.Status.OK
 import uk.gov.hmrc.http.{ HeaderCarrier, SessionId }
 import uk.gov.hmrc.preferencesadminfrontend.*
-import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.NotStarted
 
 import java.time.Instant
 import scala.concurrent.duration.DurationInt
@@ -171,7 +170,6 @@ class BulkFraudEmailOptOutsService @Inject() (
       nino = emailRecord.nino,
       sautr = emailRecord.sautr,
       emailId = emailRecord.email,
-      status = NotStarted,
       uploadedUserId = userId,
       uploadedSessionId = sessionId.map(_.value),
       dateUploaded = dateUploaded

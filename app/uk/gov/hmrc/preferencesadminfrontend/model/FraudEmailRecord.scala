@@ -27,7 +27,6 @@ object FraudEmailRecord {
 case class ParsedFraudEmailRecordsResult(emailRecords: List[FraudEmailRecord], errors: List[String])
 
 case class FraudEmailPayloadStatus(
-  status: EmailRemovalStatus,
   reason: Option[String] = None,
   fraudEmailPayload: FraudEmailRecord
 )

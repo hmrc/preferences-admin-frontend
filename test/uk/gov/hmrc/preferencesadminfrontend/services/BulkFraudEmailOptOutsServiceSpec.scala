@@ -28,7 +28,6 @@ import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 import uk.gov.hmrc.preferencesadminfrontend.model.*
-import uk.gov.hmrc.preferencesadminfrontend.model.EmailRemovalStatus.NotStarted
 import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
 import java.nio.charset.StandardCharsets
@@ -358,7 +357,6 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
       nino = ninoStr1,
       sautr = sautrStr1,
       emailId = testEmail1,
-      status = NotStarted,
       uploadedUserId = testEmail1
     )
 
@@ -366,7 +364,6 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
       nino = ninoStr1,
       sautr = sautrStr1,
       emailId = testEmail2,
-      status = NotStarted,
       uploadedUserId = testEmail2
     )
 
