@@ -40,3 +40,21 @@ class FakeStrideAuth @Inject() (
   )(implicit ec: ExecutionContext): Action[AnyContent] =
     defaultActionBuilder.async(implicit request => action(request)(OperatorDetails(List.empty, Some(""), "")))
 }
+
+@Singleton
+class RejectingFakeStrideAuth @Inject() (
+  val authConnector: AuthConnector,
+  val serviceConfig: ServicesConfig,
+  defaultActionBuilder: DefaultActionBuilder
+) extends StrideAuth {
+
+  def authorisedFromStride(
+    action: Request[AnyContent] => OperatorDetails => Future[Result]
+  )(implicit ec: ExecutionContext): Action[AnyContent] =
+    defaultActionBuilder.async(_ => Future.successful(Results.Unauthorized))
+
+  def authorisedFromStrideOrLoginCredentials(
+    action: Request[AnyContent] => OperatorDetails => Future[Result]
+  )(implicit ec: ExecutionContext): Action[AnyContent] =
+    defaultActionBuilder.async(_ => Future.successful(Results.Unauthorized))
+}

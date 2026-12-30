@@ -26,13 +26,26 @@ import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_e
 class BulkEmailRemovalConfirmationViewSpec extends ViewSpecBase {
 
   "view" should {
-    "display correct contents" in new TestCase {
-      implicit val viewAsDoc: Document = Jsoup.parse(bulkEmailRemovalConfirmationView.apply(bulkRemovedEmailList).body)
+    "display correct contents" when {
+      "successfullyOptedOutEmails is not empty" in new TestCase {
+        implicit val viewAsDoc: Document =
+          Jsoup.parse(bulkEmailRemovalConfirmationView.apply(bulkRemovedEmailList).body)
 
-      shouldContainCorrectTitle()
-      shouldContainCorrectHeading()
-      shouldContainCorrectParagraphText()
-      shouldContainCorrectStartAgainLink()
+        shouldContainCorrectTitle()
+        shouldContainCorrectHeading()
+        shouldContainCorrectParagraphText(bulkRemovedEmailList)
+        shouldContainCorrectStartAgainLink()
+      }
+
+      "successfullyOptedOutEmails is empty" in new TestCase {
+        implicit val viewAsDoc: Document =
+          Jsoup.parse(bulkEmailRemovalConfirmationView.apply(List.empty).body)
+
+        shouldContainCorrectTitle()
+        shouldContainCorrectHeading()
+        shouldContainCorrectParagraphText(List.empty)
+        shouldContainCorrectStartAgainLink()
+      }
     }
   }
 
@@ -42,8 +55,15 @@ class BulkEmailRemovalConfirmationViewSpec extends ViewSpecBase {
   private def shouldContainCorrectHeading(implicit view: Document) =
     view.getElementsByTag("h1").text() shouldBe "File Upload Confirmation"
 
-  private def shouldContainCorrectParagraphText(implicit view: Document) =
-    view.getElementsByTag("p").text() shouldBe "Successfully opted out 1 records"
+  private def shouldContainCorrectParagraphText(inputList: List[String])(implicit view: Document) = {
+    val expectedResult = if (inputList.nonEmpty) {
+      "Successfully opted out 1 records"
+    } else {
+      "The file has been accepted for processing"
+    }
+
+    view.getElementsByTag("p").text() shouldBe expectedResult
+  }
 
   private def shouldContainCorrectStartAgainLink(implicit view: Document) = {
     val link: Element = view.getElementById("upload-new-csv-file")
@@ -54,6 +74,7 @@ class BulkEmailRemovalConfirmationViewSpec extends ViewSpecBase {
   trait TestCase {
     val bulkRemovedEmailList: List[String] = List("test@test.com")
     implicit val request: FakeRequest[AnyContentAsEmpty.type] = FakeRequest()
+
     val bulkEmailRemovalConfirmationView: bulk_email_removal_confirmation =
       app.injector.instanceOf[bulk_email_removal_confirmation]
   }

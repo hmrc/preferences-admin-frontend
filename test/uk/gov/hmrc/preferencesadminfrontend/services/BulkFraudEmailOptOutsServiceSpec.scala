@@ -24,7 +24,7 @@ import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.time.{ Millis, Seconds, Span }
 import org.scalatestplus.mockito.MockitoSugar
 import play.api.test.Helpers.*
-import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
 import uk.gov.hmrc.preferencesadminfrontend.model.*
@@ -32,6 +32,8 @@ import uk.gov.hmrc.preferencesadminfrontend.utils.ViewSpecBase
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{ Files, Path, Paths }
+import org.mockito.ArgumentMatchers.*
+
 import scala.concurrent.{ ExecutionContextExecutor, Future }
 
 class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar with ScalaFutures with BeforeAndAfterAll {
@@ -263,6 +265,8 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     "process the email records and opt-out the records successfully" in new TestCase {
       when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord1)).thenReturn(Future.successful(OptedOut))
       when(mockEntityResolverConnector.fraudEmailOptOut(emailRecord2)).thenReturn(Future.successful(OptedOut))
+      when(mockEntityResolverConnector.saveFraudEmailRecord(bulkEmailRemoval1))
+        .thenReturn(Future.successful(HttpResponse(status = OK)))
 
       val result: List[BulkEmailOptOutResult] = await(service.processFraudEmailRecords(emailRecords))
 
@@ -298,6 +302,28 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     }
   }
 
+  "saveFraudEmailRecord" should {
+    "create the record successfully" in new TestCase {
+      when(mockEntityResolverConnector.saveFraudEmailRecord(any)(any, any))
+        .thenReturn(Future.successful(HttpResponse(status = OK)))
+
+      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(testEmail1, Seq(emailRecord1))
+      result.foreach { res =>
+        await(res) shouldBe ()
+      }
+    }
+
+    "log the error and return the unit when error occurrs while creating the record" in new TestCase {
+      when(mockEntityResolverConnector.saveFraudEmailRecord(any)(any, any))
+        .thenReturn(Future.successful(HttpResponse(status = INTERNAL_SERVER_ERROR)))
+
+      val result: Seq[Future[Unit]] = service.saveFraudEmailRecord(testEmail1, Seq(emailRecord1))
+      result.foreach { res =>
+        await(res) shouldBe ()
+      }
+    }
+  }
+
   override implicit val patienceConfig: PatienceConfig = {
     val timeOutInSeconds = 10
     val timeIntervalInMilliSeconds = 10
@@ -314,13 +340,32 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     val maxUploadEntries = 100
     val maxOptOutsPerSecond = 10
 
+    val ninoStr1 = "NA000914D"
+
+    val sautrStr1 = "1234567890"
+    val sautrStr2 = "1234567891"
+
     val testEmail1 = "test@test.com"
     val testEmail2 = "test1@test.com"
 
-    val emailRecord1 = FraudEmailRecord("NA000914D", "1234567890", testEmail1)
-    val emailRecord2 = FraudEmailRecord("NA000914D", "1234567891", testEmail2)
+    val emailRecord1 = FraudEmailRecord(ninoStr1, "1234567890", testEmail1)
+    val emailRecord2 = FraudEmailRecord(ninoStr1, "1234567891", testEmail2)
 
     val emailRecords: Seq[FraudEmailRecord] = Seq(emailRecord1, emailRecord2)
+
+    val bulkEmailRemoval1 = BulkEmailRemoval(
+      nino = ninoStr1,
+      sautr = sautrStr1,
+      emailId = testEmail1,
+      uploadedUserId = testEmail1
+    )
+
+    val bulkEmailRemoval2 = BulkEmailRemoval(
+      nino = ninoStr1,
+      sautr = sautrStr1,
+      emailId = testEmail2,
+      uploadedUserId = testEmail2
+    )
 
     val mockEntityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]
 

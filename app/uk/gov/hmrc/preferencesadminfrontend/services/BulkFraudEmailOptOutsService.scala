@@ -28,11 +28,13 @@ import org.apache.pekko.stream.scaladsl.{ FileIO, Flow, Sink }
 import org.apache.pekko.util.ByteString
 import play.api.Logging
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
-import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, BulkEmailRemoval, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
 import org.apache.pekko.stream.Materializer
-import uk.gov.hmrc.http.HeaderCarrier
+import play.api.http.Status.OK
+import uk.gov.hmrc.http.{ HeaderCarrier, SessionId }
 import uk.gov.hmrc.preferencesadminfrontend.*
 
+import java.time.Instant
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ ExecutionContext, Future }
 
@@ -136,5 +138,41 @@ class BulkFraudEmailOptOutsService @Inject() (
       }
       .runWith(Sink.seq)
       .map(results => results.toList)
+
+  def saveFraudEmailRecord(
+    userId: String,
+    emailRecords: Seq[FraudEmailRecord]
+  )(implicit ec: ExecutionContext, hc: HeaderCarrier): Seq[Future[Unit]] = {
+    val sessionId: Option[SessionId] = hc.sessionId
+    val date = instantNow()
+
+    emailRecords.map { emailRecord =>
+      entityResolverConnector
+        .saveFraudEmailRecord(populateBulkEmailRemoval(sessionId, date, userId, emailRecord))
+        .flatMap { res =>
+          if (res.status == OK) {
+            Future.successful(())
+          } else {
+            logger.error(s"error occurred while creating a record for ${emailRecord.email}")
+            Future.successful(())
+          }
+        }
+    }
+  }
+
+  private def populateBulkEmailRemoval(
+    sessionId: Option[SessionId],
+    dateUploaded: Instant,
+    userId: String,
+    emailRecord: FraudEmailRecord
+  ) =
+    BulkEmailRemoval(
+      nino = emailRecord.nino,
+      sautr = emailRecord.sautr,
+      emailId = emailRecord.email,
+      uploadedUserId = userId,
+      uploadedSessionId = sessionId.map(_.value),
+      dateUploaded = dateUploaded
+    )
 
 }

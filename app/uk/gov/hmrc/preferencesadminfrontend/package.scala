@@ -16,8 +16,18 @@
 
 package uk.gov.hmrc
 
+import java.time.{ Clock, Instant, ZoneId }
+import java.time.temporal.ChronoUnit
+
 package object preferencesadminfrontend {
   val semiColonWithSpace = "; "
   val commaWithSpace = ", "
   val emptyString = ""
+
+  private val zone = "UTC"
+  val zoneId: ZoneId = ZoneId.of(zone)
+
+  private var clock: Clock = Clock.system(ZoneId.of(zone))
+
+  def instantNow(): Instant = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS)
 }

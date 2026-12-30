@@ -26,9 +26,10 @@ import uk.gov.hmrc.http.*
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
 import cats.syntax.either.*
+import play.api.http.Status.INTERNAL_SERVER_ERROR
 import uk.gov.hmrc.http.HttpReads.Implicits.{ readFromJson, readOptionOfNotFound, readRaw }
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailRemoval, FraudEmailPayloadStatus, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
 
 import java.net.URI
 import scala.concurrent.{ ExecutionContext, Future }
@@ -203,6 +204,28 @@ class EntityResolverConnector @Inject() (httpClient: HttpClientV2, val servicesC
           case status if Status.isSuccessful(status) => ().asRight
           case other => s"upstream error when confirming ITSA preference, $other ${httpResponse.body}".asLeft
         }
+      }
+
+  def saveFraudEmailRecord(
+    emailRecord: BulkEmailRemoval
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[HttpResponse] =
+    httpClient
+      .post(new URI(s"$serviceUrl/entity-resolver/bulk-email-removal/create").toURL)
+      .withBody(Json.toJson(emailRecord))
+      .execute[HttpResponse]
+      .recover { case ex: Exception =>
+        HttpResponse(INTERNAL_SERVER_ERROR, ex.getMessage)
+      }
+
+  def updateFraudEmailRecord(
+    emailPayloadStatus: FraudEmailPayloadStatus
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[HttpResponse] =
+    httpClient
+      .post(new URI(s"$serviceUrl/entity-resolver/bulk-email-removal/update").toURL)
+      .withBody(Json.toJson(emailPayloadStatus))
+      .execute[HttpResponse]
+      .recover { case ex: Exception =>
+        HttpResponse(INTERNAL_SERVER_ERROR, ex.getMessage)
       }
 }
 

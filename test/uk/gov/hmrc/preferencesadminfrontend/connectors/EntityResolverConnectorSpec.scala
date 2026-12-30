@@ -18,11 +18,13 @@ package uk.gov.hmrc.preferencesadminfrontend.connectors
 
 import com.github.tomakehurst.wiremock.client.WireMock
 import play.api.http.Status
+import play.api.http.Status.{ INTERNAL_SERVER_ERROR, NOT_FOUND, OK }
 import play.api.libs.json.*
-import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
+import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
+import uk.gov.hmrc.preferencesadminfrontend.model.{ AlreadyOptedOut, BulkEmailRemoval, FraudEmailPayloadStatus, FraudEmailRecord, OptOutResult, OptedOut, PreferenceNotFound }
 import uk.gov.hmrc.preferencesadminfrontend.services.model.{ Email, EntityId, TaxIdentifier }
 import uk.gov.hmrc.preferencesadminfrontend.utils.ConnectorBaseSpec
+import uk.gov.hmrc.preferencesadminfrontend.instantNow
 
 import java.time.{ ZoneOffset, ZonedDateTime }
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -32,14 +34,29 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
 
   class TestCase {
     val emptyString = ""
+    val testReason = "Preference not found"
 
-    val sautr = TaxIdentifier("sautr", Random.nextInt(1000000).toString)
-    val nino = TaxIdentifier("nino", "NA000914D")
+    val defaultNoForRandom = 1000000
+    val sautr = TaxIdentifier("sautr", Random.nextInt(defaultNoForRandom).toString)
+    val ninoString = "NA000914D"
+    val nino = TaxIdentifier("nino", ninoString)
+
+    val saUtrString = "9876543210"
     val itsaId = TaxIdentifier("HMRC-MTD-IT", "XYIT00000067034")
-    val entityId: String = Random.nextInt(1000000).toString
+    val entityId: String = Random.nextInt(defaultNoForRandom).toString
     val email: String = "test@test.com"
 
     val fraudEmailPayLoad = FraudEmailRecord(nino.value, sautr.value, email)
+    val bulkEmailRemoval = BulkEmailRemoval(
+      nino = ninoString,
+      sautr = saUtrString,
+      emailId = email,
+      uploadedUserId = email,
+      dateUploaded = instantNow()
+    )
+
+    val fraudEmailPayloadStatus: FraudEmailPayloadStatus =
+      FraudEmailPayloadStatus(Some(testReason), fraudEmailPayLoad)
 
     implicit val hc: HeaderCarrier = HeaderCarrier()
 
@@ -502,6 +519,90 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
 
       val result: Throwable = entityResolverConnector.fraudEmailOptOut(fraudEmailPayLoad).failed.futureValue
       result mustBe an[UnexpectedOptOutResponse]
+    }
+  }
+
+  "saveFraudEmailRecord" must {
+    def stubForProcessing(statusCode: Int, payLoad: BulkEmailRemoval): Unit =
+      wireMockServer.stubFor(
+        WireMock
+          .post(
+            WireMock.urlPathEqualTo(
+              "/entity-resolver/bulk-email-removal/create"
+            )
+          )
+          .withRequestBody(WireMock.equalToJson(Json.toJson(payLoad).toString))
+          .willReturn(
+            WireMock
+              .aResponse()
+              .withStatus(statusCode)
+          )
+      )
+
+    "return OK when upstream response is 200" in new TestCase {
+      stubForProcessing(OK, bulkEmailRemoval)
+
+      val result: HttpResponse = entityResolverConnector.saveFraudEmailRecord(bulkEmailRemoval).futureValue
+
+      result.status mustBe OK
+    }
+
+    "return INTERNAL_SERVER_ERROR when upstream response is 500" in new TestCase {
+      stubForProcessing(INTERNAL_SERVER_ERROR, bulkEmailRemoval)
+
+      val result: HttpResponse = entityResolverConnector.saveFraudEmailRecord(bulkEmailRemoval).futureValue
+
+      result.status mustBe INTERNAL_SERVER_ERROR
+    }
+
+    "return INTERNAL_SERVER_ERROR when exception occurs while processing the response" in new TestCase {
+      stubForProcessing(INTERNAL_SERVER_ERROR, bulkEmailRemoval)
+
+      val result: HttpResponse = entityResolverConnector.saveFraudEmailRecord(bulkEmailRemoval).futureValue
+
+      result.status mustBe INTERNAL_SERVER_ERROR
+    }
+  }
+
+  "updateFraudEmailRecord" must {
+    def stubForProcessing(statusCode: Int, payLoad: FraudEmailPayloadStatus): Unit =
+      wireMockServer.stubFor(
+        WireMock
+          .post(
+            WireMock.urlPathEqualTo(
+              "/entity-resolver/bulk-email-removal/update"
+            )
+          )
+          .withRequestBody(WireMock.equalToJson(Json.toJson(payLoad).toString))
+          .willReturn(
+            WireMock
+              .aResponse()
+              .withStatus(statusCode)
+          )
+      )
+
+    "return OK when upstream response is 200" in new TestCase {
+      stubForProcessing(OK, fraudEmailPayloadStatus)
+
+      val result: HttpResponse = entityResolverConnector.updateFraudEmailRecord(fraudEmailPayloadStatus).futureValue
+
+      result.status mustBe OK
+    }
+
+    "return NOT_FOUND when upstream response is 404" in new TestCase {
+      stubForProcessing(NOT_FOUND, fraudEmailPayloadStatus)
+
+      val result: HttpResponse = entityResolverConnector.updateFraudEmailRecord(fraudEmailPayloadStatus).futureValue
+
+      result.status mustBe NOT_FOUND
+    }
+
+    "return INTERNAL_SERVER_ERROR when exception occurs while processing the response" in new TestCase {
+      stubForProcessing(INTERNAL_SERVER_ERROR, fraudEmailPayloadStatus)
+
+      val result: HttpResponse = entityResolverConnector.updateFraudEmailRecord(fraudEmailPayloadStatus).futureValue
+
+      result.status mustBe INTERNAL_SERVER_ERROR
     }
   }
 

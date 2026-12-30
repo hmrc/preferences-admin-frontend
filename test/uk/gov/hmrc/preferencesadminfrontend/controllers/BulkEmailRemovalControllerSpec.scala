@@ -27,13 +27,13 @@ import play.api.{ Application, inject }
 import play.api.http.*
 import play.api.i18n.MessagesApi
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.{ DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
+import play.api.mvc.{ AnyContent, AnyContentAsMultipartFormData, DefaultActionBuilder, MessagesControllerComponents, MultipartFormData, Result }
 import play.api.test.CSRFTokenHelper.CSRFFRequestHeader
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
-import uk.gov.hmrc.preferencesadminfrontend.auth.FakeStrideAuth
+import uk.gov.hmrc.preferencesadminfrontend.auth.{ FakeStrideAuth, RejectingFakeStrideAuth }
 import uk.gov.hmrc.preferencesadminfrontend.config.{ AppConfig, BulkOptOutsConfig }
 import uk.gov.hmrc.preferencesadminfrontend.utils.SpecBase
 import uk.gov.hmrc.preferencesadminfrontend.views.html.bulkEmailRemoval.{ bulk_email_removal_confirmation, bulk_email_removal_home }
@@ -50,9 +50,8 @@ import java.nio.file.{ Files, Path, Paths, StandardCopyOption }
 import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.*
 import org.mockito.Mockito.*
-import uk.gov.hmrc.http.HeaderCarrier
+import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.preferencesadminfrontend.connectors.EntityResolverConnector
-import uk.gov.hmrc.preferencesadminfrontend.model.OptedOut
 
 class BulkEmailRemovalControllerSpec
     extends PlaySpec with GuiceOneAppPerSuite with SpecBase with MockitoSugar with ScalaFutures {
@@ -74,10 +73,12 @@ class BulkEmailRemovalControllerSpec
     val fakeRequest =
       FakeRequest("POST", routes.BulkEmailRemovalController.uploadBulkEmailsAndProcess().url).withCSRFToken
 
-    "return 400 when form binding fails" in new TestCase {
-      val result: Accumulator[ByteString, Result] = bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest)
+    "return 401 when stride auth authorization fails " in new TestCase {
 
-      status(result) mustBe BAD_REQUEST
+      val result: Accumulator[ByteString, Result] =
+        bulkEmailRemovalControllerWithRejectingStrideAuth.uploadBulkEmailsAndProcess()(fakeRequest)
+
+      status(result) mustBe UNAUTHORIZED
     }
 
     "return 200 but display no entries were found if file was empty" in new TestCase {
@@ -87,8 +88,10 @@ class BulkEmailRemovalControllerSpec
         badParts = Seq.empty
       )
 
+      val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
       val result: Future[Result] =
-        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+        bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
       status(result) mustBe OK
       val body: String = contentAsString(result)
@@ -123,15 +126,66 @@ class BulkEmailRemovalControllerSpec
           badParts = Seq.empty
         )
 
-        when(mockEntityResolver.fraudEmailOptOut(any)(any, any)).thenReturn(Future.successful(OptedOut))
+        val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
+        when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(status = OK)))
 
         val result: Future[Result] =
-          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
         status(result) mustBe OK
         val body: String = contentAsString(result)
 
-        body must include("Successfully opted out 1 records")
+        body must include("The file has been accepted for processing")
+      } finally {
+        val tempPath: Path = filePart.ref.path
+
+        SingletonTemporaryFileCreator.delete(filePart.ref)
+
+        Files.exists(tempPath) mustBe false
+      }
+    }
+
+    "return 200 and opted out email when file has one entry and is processed successfully but saving of email record fails" in new TestCase {
+
+      val resource: URL = getClass.getResource("/csvs/fraudEmails.csv")
+      val sourcePath: Path = Paths.get(resource.toURI)
+
+      val temporaryFile: TemporaryFile = SingletonTemporaryFileCreator.create("test-upload-", ".csv")
+
+      Files.copy(
+        sourcePath,
+        temporaryFile.path,
+        StandardCopyOption.REPLACE_EXISTING
+      )
+
+      val filePart: FilePart[TemporaryFile] = FilePart(
+        key = "csvFile",
+        filename = "fraudEmails.csv",
+        contentType = Some("text/csv"),
+        ref = temporaryFile
+      )
+
+      try {
+        val formData = MultipartFormData[TemporaryFile](
+          dataParts = Map.empty,
+          files = Seq(filePart),
+          badParts = Seq.empty
+        )
+
+        val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
+        when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(status = INTERNAL_SERVER_ERROR)))
+
+        val result: Future[Result] =
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
+
+        status(result) mustBe OK
+        val body: String = contentAsString(result)
+
+        body must include("The file has been accepted for processing")
       } finally {
         val tempPath: Path = filePart.ref.path
 
@@ -167,16 +221,18 @@ class BulkEmailRemovalControllerSpec
           badParts = Seq.empty
         )
 
-        when(mockEntityResolver.fraudEmailOptOut(any)(any, any))
-          .thenReturn(Future.failed(new RuntimeException("Exception occurred while calling entity resolver")))
+        val fakeRequestBody: AnyContent = AnyContentAsMultipartFormData(formData)
+
+        when(mockEntityResolver.saveFraudEmailRecord(any)(any, any))
+          .thenReturn(Future.successful(HttpResponse(status = OK)))
 
         val result: Future[Result] =
-          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(formData))
+          bulkEmailRemovalController.uploadBulkEmailsAndProcess()(fakeRequest.withBody(fakeRequestBody))
 
         status(result) mustBe OK
         val body: String = contentAsString(result)
 
-        body must include("Successfully opted out 0 records")
+        body must include("The file has been accepted for processing")
       } finally {
         val tempPath: Path = filePart.ref.path
 
@@ -221,5 +277,10 @@ class BulkEmailRemovalControllerSpec
 
     val bulkEmailRemovalController: BulkEmailRemovalController =
       new BulkEmailRemovalController(homeView, confirmationView, strideAuth, service, mcc)
+
+    val rejectingStrideAuth = new RejectingFakeStrideAuth(authConnector, servicesConfig, defaultActionBuilder)
+
+    lazy val bulkEmailRemovalControllerWithRejectingStrideAuth: BulkEmailRemovalController =
+      new BulkEmailRemovalController(homeView, confirmationView, rejectingStrideAuth, service, mcc)
   }
 }

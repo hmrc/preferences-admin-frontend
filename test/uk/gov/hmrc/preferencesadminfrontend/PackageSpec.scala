@@ -18,6 +18,8 @@ package uk.gov.hmrc.preferencesadminfrontend
 
 import org.scalatestplus.play.PlaySpec
 
+import java.time.Instant
+
 class PackageSpec extends PlaySpec {
 
   "semiColonWithSpace" should {
@@ -35,6 +37,12 @@ class PackageSpec extends PlaySpec {
   "emptyString" should {
     "return correct value" in {
       emptyString mustBe ""
+    }
+  }
+
+  "instantNow" should {
+    "return an instance of Instant" in {
+      instantNow() mustBe a[Instant]
     }
   }
 }

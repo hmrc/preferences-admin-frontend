@@ -27,7 +27,9 @@
     <h1 class="govuk-heading-m">File Upload Confirmation</h1>
 
     <div id="file-upload-confirmation">
-        <p class="govuk-heading-m">Successfully opted out @successfullyOptedOutEmails.length records</p>
+        <p class="govuk-heading-m">
+            @if(successfullyOptedOutEmails.nonEmpty) {Successfully opted out @successfullyOptedOutEmails.length records} else {The file has been accepted for processing}
+        </p>
 
         <a id="upload-new-csv-file" href="/paperless/admin/bulk-email-removal" role="button" draggable="false" class="govuk-button govuk-button--start" data-module="govuk-button">
             Upload new CSV file
