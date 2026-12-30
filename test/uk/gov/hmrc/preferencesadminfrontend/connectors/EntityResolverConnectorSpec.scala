@@ -17,7 +17,6 @@
 package uk.gov.hmrc.preferencesadminfrontend.connectors
 
 import com.github.tomakehurst.wiremock.client.WireMock
-import org.mongodb.scala.bson.ObjectId
 import play.api.http.Status
 import play.api.http.Status.{ INTERNAL_SERVER_ERROR, NOT_FOUND, OK }
 import play.api.libs.json.*
@@ -50,7 +49,6 @@ class EntityResolverConnectorSpec extends ConnectorBaseSpec(EntityResolverConnec
 
     val fraudEmailPayLoad = FraudEmailRecord(nino.value, sautr.value, email)
     val bulkEmailRemoval = BulkEmailRemoval(
-      _id = new ObjectId(),
       nino = ninoString,
       sautr = saUtrString,
       emailId = email,

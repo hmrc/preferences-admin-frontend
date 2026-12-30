@@ -19,8 +19,6 @@ package uk.gov.hmrc.preferencesadminfrontend.model
 import play.api.libs.json.{ Format, JsError, JsResult, JsString, JsSuccess, Json, OFormat, Reads, Writes }
 
 import java.time.Instant
-import org.mongodb.scala.bson.ObjectId
-import uk.gov.hmrc.mongo.play.json.formats.MongoFormats
 import uk.gov.hmrc.preferencesadminfrontend.instantNow
 
 enum EmailRemovalStatus(val value: String) {
@@ -47,7 +45,6 @@ object EmailRemovalStatus {
 }
 
 case class BulkEmailRemoval(
-  _id: ObjectId,
   nino: String,
   sautr: String,
   emailId: String,
@@ -60,6 +57,5 @@ case class BulkEmailRemoval(
 )
 
 object BulkEmailRemoval {
-  implicit val objectIdFormat: Format[ObjectId] = MongoFormats.objectIdFormat
   implicit val bulkEmailRemovalFormat: OFormat[BulkEmailRemoval] = Json.format[BulkEmailRemoval]
 }

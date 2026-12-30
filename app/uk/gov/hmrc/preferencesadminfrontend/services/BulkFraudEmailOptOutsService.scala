@@ -30,7 +30,6 @@ import play.api.Logging
 import uk.gov.hmrc.preferencesadminfrontend.config.BulkOptOutsConfig
 import uk.gov.hmrc.preferencesadminfrontend.model.{ BulkEmailOptOutResult, BulkEmailRemoval, FailedCallBulkEmailOptOutResult, FraudEmailRecord, ParsedFraudEmailRecordsResult, ProcessedBulkEmailOptOutResult }
 import org.apache.pekko.stream.Materializer
-import org.mongodb.scala.bson.ObjectId
 import play.api.http.Status.OK
 import uk.gov.hmrc.http.{ HeaderCarrier, SessionId }
 import uk.gov.hmrc.preferencesadminfrontend.*
@@ -169,7 +168,6 @@ class BulkFraudEmailOptOutsService @Inject() (
     emailRecord: FraudEmailRecord
   ) =
     BulkEmailRemoval(
-      _id = new ObjectId(),
       nino = emailRecord.nino,
       sautr = emailRecord.sautr,
       emailId = emailRecord.email,

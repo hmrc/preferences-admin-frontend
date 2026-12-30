@@ -19,7 +19,6 @@ package uk.gov.hmrc.preferencesadminfrontend.services
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.mockito.Mockito.when
-import org.mongodb.scala.bson.ObjectId
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.time.{ Millis, Seconds, Span }
@@ -356,7 +355,6 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     val emailRecords: Seq[FraudEmailRecord] = Seq(emailRecord1, emailRecord2)
 
     val bulkEmailRemoval1 = BulkEmailRemoval(
-      _id = new ObjectId(),
       nino = ninoStr1,
       sautr = sautrStr1,
       emailId = testEmail1,
@@ -365,7 +363,6 @@ class BulkFraudEmailOptOutsServiceSpec extends ViewSpecBase with MockitoSugar wi
     )
 
     val bulkEmailRemoval2 = BulkEmailRemoval(
-      _id = new ObjectId(),
       nino = ninoStr1,
       sautr = sautrStr1,
       emailId = testEmail2,
